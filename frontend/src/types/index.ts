@@ -1,0 +1,322 @@
+/** Formas de los datos que entrega la API. */
+
+export type Rol = 'estudiante' | 'docente'
+
+export interface Sesion {
+  ficha: string
+  /** Código anónimo. Con el correo, el estudiante ingresa; el código es el de la investigación. */
+  codigo: string
+  correo?: string | null
+  rol: Rol
+}
+
+export interface Consentimiento {
+  version: string
+  texto: string
+}
+
+export interface DatosRegistro {
+  correo: string
+  clave: string
+  codigo_inscripcion: string
+  consentimiento: boolean
+  version_consentimiento: string
+}
+
+export interface Inscripcion {
+  id: number
+  codigo: string
+  grupo_id: number
+  grupo: string
+  activo: boolean
+  /** Último día válido (AAAA-MM-DD), o nulo si no vence. */
+  vence: string | null
+  vigente: boolean
+  registrados: number
+}
+
+export interface ResumenPractica {
+  id: number
+  titulo: string
+  lenguaje: string
+  publicada: boolean
+}
+
+export interface Caso {
+  nombre: string
+  oculto: boolean
+  /** El estudiante no recibe entrada ni salida de los casos ocultos. */
+  entrada?: string
+  salida?: string
+}
+
+export interface Practica extends ResumenPractica {
+  enunciado: string
+  formato_entrada: string
+  formato_salida: string
+  limite_segundos: number
+  limite_memoria_mb: number
+  casos: Caso[]
+  /** Solo para el docente. */
+  tiene_entregas?: boolean
+}
+
+/** Lo que se envía al crear o editar una práctica. */
+export interface DatosPractica {
+  titulo: string
+  enunciado: string
+  formato_entrada: string
+  formato_salida: string
+  lenguaje: string
+  limite_segundos: number
+  limite_memoria_mb: number
+  publicada: boolean
+  casos: Required<Caso>[]
+}
+
+export type EstadoEntrega =
+  | 'pendiente'
+  | 'en_proceso'
+  | 'evaluada'
+  | 'no_compila'
+  | 'error_sistema'
+
+export interface ResumenEntrega {
+  id: number
+  practica_id: number
+  usuario_id: number
+  intento: number
+  estado: EstadoEntrega
+  enviada: string
+  /** Los siguientes campos solo llegan al docente. */
+  estudiante?: string
+  practica?: string
+  casos_superados?: number | null
+  casos_totales?: number | null
+  alertas?: number | null
+  retroalimentacion?: EstadoRetro | null
+}
+
+export type EstadoRetro =
+  | 'pendiente'
+  | 'generando'
+  | 'borrador'
+  | 'fallo'
+  | 'publicada'
+
+export type TipoObservacion =
+  | 'compilacion'
+  | 'error_logico'
+  | 'ejecucion'
+  | 'calidad'
+  | 'buena_practica'
+
+export type Valoracion = 'correcta' | 'incorrecta'
+
+export interface Observacion {
+  tipo: TipoObservacion
+  linea: number
+  explicacion: string
+  sugerencia: string
+  /** Los siguientes campos solo llegan al docente. */
+  id?: number | null
+  origen?: 'ia' | 'docente'
+  valoracion?: Valoracion | null
+}
+
+export interface Retroalimentacion {
+  /** El estudiante solo recibe 'en_revision' hasta que se publica. */
+  estado: EstadoRetro | 'en_revision'
+  resumen?: string
+  fortalezas?: string
+  publicada?: string | null
+  observaciones?: Observacion[]
+  /** Solo para el docente. */
+  id?: number
+  modelo?: string
+  fallo?: string
+  tokens_entrada?: number | null
+  tokens_salida?: number | null
+}
+
+/** Lo que envía el docente al guardar o publicar. */
+export interface Revision {
+  resumen: string
+  fortalezas: string
+  observaciones: Omit<Observacion, 'origen'>[]
+  publicar: boolean
+}
+
+export interface Hallazgo {
+  linea: number
+  columna: number
+  severidad: string
+  regla: string
+  mensaje: string
+}
+
+/** Las medidas llegan vacías cuando el análisis falló. */
+export interface Analisis {
+  estado: 'completo' | 'fallo'
+  herramientas: string
+  total_alertas: number | null
+  lineas_codigo: number | null
+  total_funciones: number | null
+  complejidad_maxima: number | null
+  complejidad_promedio: number | null
+  duplicacion: number | null
+  funciones: {
+    nombre: string
+    linea: number
+    complejidad: number
+    lineas: number
+    parametros: number
+  }[]
+  hallazgos: Hallazgo[]
+  /** Solo para el docente. */
+  fallo?: string
+}
+
+export interface ResultadoCaso {
+  nombre: string
+  veredicto: string
+  oculto: boolean
+  segundos: number
+  entrada?: string
+  salida_esperada?: string
+  salida_obtenida?: string
+  errores?: string
+}
+
+export interface Entrega extends ResumenEntrega {
+  codigo: string
+  evaluacion: {
+    mensajes_compilacion: string
+    casos_superados: number
+    casos_totales: number
+    segundos: number
+    casos: ResultadoCaso[]
+    analisis: Analisis | null
+    retroalimentacion: Retroalimentacion | null
+    fallo_sistema?: string
+  } | null
+}
+
+export interface FiltrosEntregas {
+  practica_id?: number
+  usuario_id?: number
+  grupo_id?: number
+  estado?: EstadoEntrega
+  retroalimentacion?: EstadoRetro
+  limite?: number
+  desde?: number
+}
+
+export interface ErrorFrecuente {
+  clave: string
+  entregas: number
+  estudiantes: number
+}
+
+export interface FiltrosPanel {
+  practica_id?: number
+  grupo_id?: number
+  desde?: string
+  hasta?: string
+}
+
+/** Un valor nulo significa que todavía no hay datos para calcularlo. */
+export interface Panel {
+  entregas: number
+  entregas_hoy: number
+  estudiantes: number
+  ejecuciones: number
+  fallos_sistema: number
+  porcentaje_sin_fallos: number | null
+  porcentaje_casos: number | null
+  alertas_promedio: number | null
+  analizadas: number
+  por_revisar: number
+  retro_fallidas: number
+  retro_en_cola: number
+  publicadas: number
+  horas_promedio: number | null
+  horas_mediana: number | null
+  observaciones_valoradas: number
+  porcentaje_correctas: number | null
+  practicas: {
+    id: number
+    titulo: string
+    estudiantes: number
+    resolvieron: number
+    porcentaje: number
+    intentos_promedio: number
+  }[]
+  errores: { veredictos: ErrorFrecuente[]; reglas: ErrorFrecuente[] }
+  pendientes: {
+    entrega: number
+    estudiante: string
+    practica: string
+    intento: number
+    enviada: string
+  }[]
+}
+
+export interface ReferenciaEntrega {
+  entrega: number
+  practica_id: number
+  practica: string
+  intento: number
+}
+
+export interface MiPanel {
+  publicadas: number
+  resueltas: number
+  entregas: number
+  practicas: {
+    id: number
+    titulo: string
+    estado: 'sin_enviar' | 'en_curso' | 'resuelta'
+    intentos: number
+    /** Máximo de casos superados; nulo si ningún intento compiló. */
+    mejor: number | null
+    casos: number
+  }[]
+  retroalimentaciones: (ReferenciaEntrega & {
+    resumen: string
+    publicada: string
+  })[]
+  recientes: (ReferenciaEntrega & {
+    estado: EstadoEntrega
+    enviada: string
+    superados: number | null
+    totales: number | null
+  })[]
+  errores: {
+    veredictos: { clave: string; entregas: number }[]
+    reglas: { clave: string; entregas: number }[]
+  }
+}
+
+export type TipoGrupo = 'experimental' | 'control'
+
+export interface Grupo {
+  id: number
+  nombre: string
+  tipo: TipoGrupo
+  /** Solo en el listado del docente. */
+  estudiantes?: number
+  codigos?: number
+  /** Si hay entregas, el tipo ya no puede cambiar. */
+  con_entregas?: boolean
+}
+
+export interface Usuario {
+  id: number
+  codigo: string
+  rol: Rol
+  grupo_id: number | null
+  activo: boolean
+  /** Nulo en las cuentas creadas por el docente. */
+  correo: string | null
+}

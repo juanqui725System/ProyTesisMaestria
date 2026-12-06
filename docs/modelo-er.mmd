@@ -1,0 +1,160 @@
+erDiagram
+    grupos ||--o{ usuarios : "agrupa"
+    grupos ||--o{ codigos_inscripcion : "tiene"
+    usuarios ||--o| identidades : "se identifica con"
+    codigos_inscripcion |o--o{ identidades : "inscribe"
+    usuarios ||--o{ sesiones : "abre"
+    usuarios ||--o{ entregas : "envia"
+    usuarios |o--o{ retroalimentaciones : "revisa"
+    practicas ||--|{ casos_prueba : "tiene"
+    practicas ||--o{ entregas : "recibe"
+    entregas ||--o{ evaluaciones : "se evalua en"
+    evaluaciones ||--o{ resultados_caso : "produce"
+    casos_prueba ||--o{ resultados_caso : "se mide en"
+    evaluaciones ||--o| analisis : "se analiza en"
+    analisis ||--o{ hallazgos : "detecta"
+    evaluaciones ||--o| retroalimentaciones : "recibe"
+    retroalimentaciones ||--o{ observaciones : "contiene"
+
+    grupos {
+        int id PK
+        string nombre UK
+        string tipo "experimental o control"
+    }
+    usuarios {
+        int id PK
+        string codigo UK "codigo anonimo"
+        string clave "scrypt"
+        string rol "estudiante o docente"
+        int grupo_id FK
+        bool activo "false si esta bloqueada"
+        datetime creado
+    }
+    codigos_inscripcion {
+        int id PK
+        string codigo UK "XXXX-XXXX"
+        int grupo_id FK
+        bool activo
+        datetime vence
+        datetime creado
+    }
+    identidades {
+        int id PK
+        int usuario_id FK "UK"
+        string correo UK
+        int codigo_inscripcion_id FK
+        string consentimiento_version
+        datetime consentimiento_fecha
+        datetime creada
+    }
+    sesiones {
+        string huella PK "SHA-256 de la ficha"
+        int usuario_id FK
+        datetime vence
+    }
+    practicas {
+        int id PK
+        string titulo
+        text enunciado
+        text formato_entrada
+        text formato_salida
+        string lenguaje
+        int limite_segundos
+        int limite_memoria_mb
+        bool publicada
+        datetime creada
+    }
+    casos_prueba {
+        int id PK
+        int practica_id FK
+        string nombre
+        text entrada
+        text salida
+        bool oculto
+    }
+    entregas {
+        int id PK
+        int usuario_id FK "UK con practica e intento"
+        int practica_id FK
+        string lenguaje
+        text codigo
+        int intento
+        string estado
+        datetime enviada
+    }
+    evaluaciones {
+        int id PK
+        int entrega_id FK
+        string estado
+        text mensajes_compilacion
+        text fallo_sistema
+        int casos_superados
+        int casos_totales
+        float segundos
+        datetime iniciada
+        datetime terminada
+    }
+    resultados_caso {
+        int id PK
+        int evaluacion_id FK
+        int caso_id FK
+        string veredicto
+        text salida_obtenida
+        text errores
+        float segundos
+    }
+    analisis {
+        int id PK
+        int evaluacion_id FK "UK"
+        string estado "completo o fallo"
+        text fallo
+        string herramientas
+        float segundos
+        int total_alertas
+        int lineas_codigo
+        int total_funciones
+        int complejidad_maxima
+        float complejidad_promedio
+        float duplicacion
+        json funciones
+        datetime creado
+    }
+    hallazgos {
+        int id PK
+        int analisis_id FK
+        int linea
+        int columna
+        string severidad
+        string regla
+        text mensaje
+    }
+    retroalimentaciones {
+        int id PK
+        int evaluacion_id FK "UK"
+        string estado
+        string modelo
+        string version_instrucciones
+        json informe_ia "original intacto"
+        text resumen
+        text fortalezas
+        int tokens_entrada
+        int tokens_salida
+        float segundos
+        text fallo
+        datetime creada
+        datetime intentada
+        int revisor_id FK
+        datetime publicada
+    }
+    observaciones {
+        int id PK
+        int retroalimentacion_id FK
+        string origen "ia o docente"
+        string tipo
+        int linea
+        text explicacion
+        text sugerencia
+        text explicacion_ia
+        text sugerencia_ia
+        string valoracion "correcta o incorrecta"
+    }

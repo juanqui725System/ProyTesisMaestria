@@ -1,0 +1,189 @@
+"""Indicadores del panel docente. Solo cuentan las entregas de estudiantes."""
+
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+from statistics import mean, median
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session, defer, joinedload, selectinload
+
+from ..base_datos import obtener_bd
+from ..modelos import (
+    Analisis, Entrega, Evaluacion, Retroalimentacion, Usuario, ahora,
+)
+from ..seguridad import solo_docente
+from ..tiempo import ZONA, en_utc, inicio_del_dia
+
+router = APIRouter(tags=["panel"], dependencies=[Depends(solo_docente)])
+
+MAXIMO = 8
+
+
+def promedio(valores, decimales=1):
+    return round(mean(valores), decimales) if valores else None
+
+
+def porcentaje(parte, total):
+    return round(100 * parte / total, 1) if total else None
+
+
+def consultar(bd, practica_id, grupo_id, desde, hasta):
+    consulta = (
+        select(Entrega)
+        .join(Usuario, Entrega.usuario_id == Usuario.id)
+        .where(Usuario.rol == "estudiante")
+        .options(
+            defer(Entrega.codigo),
+            joinedload(Entrega.usuario),
+            joinedload(Entrega.practica),
+            selectinload(Entrega.evaluaciones)
+            .selectinload(Evaluacion.resultados),
+            selectinload(Entrega.evaluaciones)
+            .selectinload(Evaluacion.analisis)
+            .selectinload(Analisis.hallazgos),
+            selectinload(Entrega.evaluaciones)
+            .selectinload(Evaluacion.retroalimentacion)
+            .selectinload(Retroalimentacion.observaciones),
+        )
+        .order_by(Entrega.id)
+    )
+    if practica_id is not None:
+        consulta = consulta.where(Entrega.practica_id == practica_id)
+    if grupo_id is not None:
+        consulta = consulta.where(Usuario.grupo_id == grupo_id)
+    if desde is not None:
+        consulta = consulta.where(Entrega.enviada >= inicio_del_dia(desde))
+    if hasta is not None:  # incluye todo el último día
+        consulta = consulta.where(
+            Entrega.enviada < inicio_del_dia(hasta + timedelta(days=1)))
+    return bd.scalars(consulta).all()
+
+
+def errores(entregas):
+    """Cuenta entregas y estudiantes afectados por cada error."""
+    afectados = {"veredicto": defaultdict(list), "regla": defaultdict(list)}
+    for entrega, ultima in entregas:
+        veredictos = {r.veredicto for r in ultima.resultados} - {"correcto"}
+        if ultima.estado == "no_compila":
+            veredictos.add("no_compila")
+        reglas = set()
+        if ultima.analisis:
+            reglas = {h.regla for h in ultima.analisis.hallazgos}
+        for tipo, claves in (("veredicto", veredictos), ("regla", reglas)):
+            for clave in claves:
+                afectados[tipo][clave].append(entrega.usuario_id)
+
+    def ordenar(datos):
+        filas = [
+            {"clave": clave, "entregas": len(usuarios),
+             "estudiantes": len(set(usuarios))}
+            for clave, usuarios in datos.items()
+        ]
+        filas.sort(key=lambda f: (-f["entregas"], f["clave"]))
+        return filas[:MAXIMO]
+
+    return {
+        "veredictos": ordenar(afectados["veredicto"]),
+        "reglas": ordenar(afectados["regla"]),
+    }
+
+
+def por_practica(entregas):
+    grupos = defaultdict(list)
+    for entrega, ultima in entregas:
+        grupos[entrega.practica].append((entrega, ultima))
+    filas = []
+    for practica, propias in sorted(grupos.items(), key=lambda g: g[0].id):
+        estudiantes = {e.usuario_id for e, _ in propias}
+        resolvieron = {
+            e.usuario_id for e, u in propias
+            if u.estado == "evaluada" and u.casos_totales
+            and u.casos_superados == u.casos_totales
+        }
+        filas.append({
+            "id": practica.id, "titulo": practica.titulo,
+            "estudiantes": len(estudiantes), "resolvieron": len(resolvieron),
+            "porcentaje": porcentaje(len(resolvieron), len(estudiantes)),
+            "intentos_promedio": round(len(propias) / len(estudiantes), 1),
+        })
+    return filas
+
+
+@router.get("/panel")
+def panel(
+    practica_id: int | None = None,
+    grupo_id: int | None = None,
+    desde: date | None = None,
+    hasta: date | None = None,
+    bd: Session = Depends(obtener_bd),
+):
+    if desde and hasta and desde > hasta:
+        raise HTTPException(422, "La fecha inicial es posterior a la final.")
+    entregas = consultar(bd, practica_id, grupo_id, desde, hasta)
+    hoy = inicio_del_dia(ahora().astimezone(ZONA).date())
+
+    # Todas las ejecuciones, incluidas las que luego se repitieron.
+    ejecuciones = [ev for e in entregas for ev in e.evaluaciones]
+    fallos = sum(ev.estado == "error_sistema" for ev in ejecuciones)
+    # De cada entrega, su última evaluación válida.
+    calificadas = [
+        (e, e.evaluaciones[-1]) for e in entregas
+        if e.evaluaciones
+        and e.evaluaciones[-1].estado in ("evaluada", "no_compila")
+    ]
+    alertas = [
+        u.analisis.total_alertas for _, u in calificadas
+        if u.analisis and u.analisis.estado == "completo"
+    ]
+    retros = [
+        (e, u.retroalimentacion) for e, u in calificadas if u.retroalimentacion
+    ]
+    publicadas = [(e, r) for e, r in retros if r.estado == "publicada"]
+    horas = [
+        (en_utc(r.publicada) - en_utc(e.enviada)).total_seconds() / 3600
+        for e, r in publicadas
+    ]
+    # Solo lo publicado: la valoración de un borrador puede cambiar.
+    valoraciones = Counter(
+        o.valoracion for _, r in publicadas for o in r.observaciones
+        if o.origen == "ia"
+    )
+    juzgadas = valoraciones["correcta"] + valoraciones["incorrecta"]
+    pendientes = sorted(
+        ((e, r) for e, r in retros if r.estado == "borrador"),
+        key=lambda par: par[0].id,
+    )
+    estados = Counter(r.estado for _, r in retros)
+
+    return {
+        "entregas": len(entregas),
+        "entregas_hoy": sum(en_utc(e.enviada) >= hoy for e in entregas),
+        "estudiantes": len({e.usuario_id for e in entregas}),
+        "ejecuciones": len(ejecuciones),
+        "fallos_sistema": fallos,
+        "porcentaje_sin_fallos": porcentaje(
+            len(ejecuciones) - fallos, len(ejecuciones)),
+        "porcentaje_casos": promedio([
+            100 * u.casos_superados / u.casos_totales
+            for _, u in calificadas if u.casos_totales
+        ]),
+        "alertas_promedio": promedio(alertas),
+        "analizadas": len(alertas),
+        "por_revisar": estados["borrador"],
+        "retro_fallidas": estados["fallo"],
+        "retro_en_cola": estados["pendiente"] + estados["generando"],
+        "publicadas": len(publicadas),
+        "horas_promedio": promedio(horas),
+        "horas_mediana": round(median(horas), 1) if horas else None,
+        "observaciones_valoradas": juzgadas,
+        "porcentaje_correctas": porcentaje(valoraciones["correcta"], juzgadas),
+        "practicas": por_practica(calificadas),
+        "errores": errores(calificadas),
+        "pendientes": [
+            {"entrega": e.id, "estudiante": e.usuario.codigo,
+             "practica": e.practica.titulo, "intento": e.intento,
+             "enviada": e.enviada}
+            for e, _ in pendientes[:5]
+        ],
+    }

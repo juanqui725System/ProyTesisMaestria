@@ -1,0 +1,15 @@
+{
+  "titulo": "Suma de los elementos de un vector",
+  "enunciado": "Lee un número N (0 a 1000) y luego N enteros. Muestra su suma.",
+  "formato_entrada": "La primera línea contiene N, la cantidad de números (0 a 1000). La segunda línea contiene N enteros separados por espacios. Si N es 0, no hay segunda línea.",
+  "formato_salida": "Un solo número entero: la suma. No escribas mensajes adicionales.",
+  "lenguaje": "cpp",
+  "limite_segundos": 2,
+  "limite_memoria_mb": 256,
+  "casos": [
+    { "nombre": "tres números", "entrada": "3\n1 2 3\n", "salida": "6\n" },
+    { "nombre": "con negativos", "entrada": "4\n-5 10 -3 1\n", "salida": "3\n" },
+    { "nombre": "un solo número", "entrada": "1\n42\n", "salida": "42\n" },
+    { "nombre": "vector vacío", "entrada": "0\n", "salida": "0\n" }
+  ]
+}

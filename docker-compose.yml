@@ -1,0 +1,19 @@
+# Base de datos de desarrollo. Solo escucha en este equipo.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: evaluador
+      POSTGRES_PASSWORD: ${CLAVE_BD:-evaluador_local}
+      POSTGRES_DB: evaluador
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "evaluador"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  datos:

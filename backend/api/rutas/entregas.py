@@ -1,0 +1,224 @@
+"""Entregas de los estudiantes y sus resultados."""
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from .. import esquemas
+from ..base_datos import obtener_bd
+from ..analisis_estatico import MEDIDAS
+from ..modelos import Entrega, Evaluacion, Retroalimentacion, Usuario
+from ..seguridad import solo_docente, usuario_actual
+from .comun import guardar
+from .practicas import buscar_practica
+
+router = APIRouter(prefix="/entregas", tags=["entregas"])
+
+Estado = Literal[
+    "pendiente", "en_proceso", "evaluada", "no_compila", "error_sistema"
+]
+EstadoRetro = Literal[
+    "pendiente", "generando", "borrador", "fallo", "publicada"
+]
+
+
+def resumen_entrega(entrega, usuario):
+    datos = {
+        "id": entrega.id, "practica_id": entrega.practica_id,
+        "usuario_id": entrega.usuario_id, "lenguaje": entrega.lenguaje,
+        "intento": entrega.intento, "estado": entrega.estado,
+        "enviada": entrega.enviada,
+    }
+    if usuario.rol == "docente":
+        ultima = entrega.evaluaciones[-1] if entrega.evaluaciones else None
+        datos.update(
+            estudiante=entrega.usuario.codigo,
+            practica=entrega.practica.titulo,
+            casos_superados=ultima.casos_superados if ultima else None,
+            casos_totales=ultima.casos_totales if ultima else None,
+            alertas=ultima.analisis.total_alertas
+            if ultima and ultima.analisis else None,
+            retroalimentacion=ultima.retroalimentacion.estado
+            if ultima and ultima.retroalimentacion else None,
+        )
+    return datos
+
+
+def ver_retroalimentacion(retro, usuario):
+    """Antes de publicarse, el estudiante solo sabe que está en revisión."""
+    docente = usuario.rol == "docente"
+    if not docente and retro.estado != "publicada":
+        return {"estado": "en_revision"}
+    observaciones = []
+    for o in retro.observaciones:
+        if not docente and o.valoracion == "incorrecta":
+            continue
+        datos = {"tipo": o.tipo, "linea": o.linea,
+                 "explicacion": o.explicacion, "sugerencia": o.sugerencia}
+        if docente:
+            datos.update(id=o.id, origen=o.origen, valoracion=o.valoracion)
+        observaciones.append(datos)
+    datos = {
+        "estado": retro.estado, "resumen": retro.resumen,
+        "fortalezas": retro.fortalezas, "publicada": retro.publicada,
+        "observaciones": observaciones,
+    }
+    if docente:
+        datos.update(
+            id=retro.id, modelo=retro.modelo, fallo=retro.fallo,
+            tokens_entrada=retro.tokens_entrada,
+            tokens_salida=retro.tokens_salida,
+        )
+    return datos
+
+
+def ver_analisis(analisis, usuario):
+    datos = {
+        "estado": analisis.estado,
+        "herramientas": analisis.herramientas,
+        **{medida: getattr(analisis, medida) for medida in MEDIDAS},
+        "funciones": analisis.funciones or [],
+        "hallazgos": [
+            {"linea": h.linea, "columna": h.columna, "severidad": h.severidad,
+             "regla": h.regla, "mensaje": h.mensaje}
+            for h in analisis.hallazgos
+        ],
+    }
+    if usuario.rol == "docente":
+        datos["fallo"] = analisis.fallo
+    return datos
+
+
+def ver_evaluacion(evaluacion, usuario):
+    docente = usuario.rol == "docente"
+    casos = []
+    for resultado in evaluacion.resultados:
+        caso = resultado.caso
+        datos = {
+            "nombre": caso.nombre, "veredicto": resultado.veredicto,
+            "oculto": caso.oculto, "segundos": resultado.segundos,
+        }
+        # La salida y los errores de un caso oculto podrían revelar su entrada.
+        if docente or not caso.oculto:
+            datos.update(
+                entrada=caso.entrada, salida_esperada=caso.salida,
+                salida_obtenida=resultado.salida_obtenida,
+                errores=resultado.errores,
+            )
+        casos.append(datos)
+    datos = {
+        "estado": evaluacion.estado,
+        "mensajes_compilacion": evaluacion.mensajes_compilacion,
+        "casos_superados": evaluacion.casos_superados,
+        "casos_totales": evaluacion.casos_totales,
+        "segundos": evaluacion.segundos,
+        "terminada": evaluacion.terminada,
+        "casos": casos,
+        "analisis": ver_analisis(evaluacion.analisis, usuario)
+        if evaluacion.analisis else None,
+        "retroalimentacion": ver_retroalimentacion(
+            evaluacion.retroalimentacion, usuario)
+        if evaluacion.retroalimentacion else None,
+    }
+    if docente:
+        datos["fallo_sistema"] = evaluacion.fallo_sistema
+    return datos
+
+
+@router.post("", status_code=202)
+def enviar(
+    datos: esquemas.EntregaNueva,
+    usuario: Usuario = Depends(usuario_actual),
+    bd: Session = Depends(obtener_bd),
+):
+    practica = buscar_practica(bd, datos.practica_id, usuario)
+    anteriores = bd.scalar(
+        select(func.coalesce(func.max(Entrega.intento), 0)).where(
+            Entrega.usuario_id == usuario.id, Entrega.practica_id == practica.id
+        )
+    )
+    entrega = Entrega(
+        usuario_id=usuario.id, practica_id=practica.id,
+        lenguaje=practica.lenguaje, codigo=datos.codigo, intento=anteriores + 1,
+    )
+    guardar(bd, entrega, "Ya se está registrando otra entrega. Vuelve a enviar.")
+    return resumen_entrega(entrega, usuario)
+
+
+@router.get("")
+def listar_entregas(
+    practica_id: int | None = None,
+    usuario_id: int | None = None,
+    grupo_id: int | None = None,
+    estado: Estado | None = None,
+    retroalimentacion: EstadoRetro | None = None,
+    limite: int | None = Query(None, ge=1, le=500),
+    desde: int = Query(0, ge=0),
+    usuario: Usuario = Depends(usuario_actual),
+    bd: Session = Depends(obtener_bd),
+):
+    consulta = select(Entrega).order_by(Entrega.id.desc()).offset(desde)
+    if usuario.rol == "docente":
+        consulta = consulta.options(
+            joinedload(Entrega.usuario), joinedload(Entrega.practica),
+            selectinload(Entrega.evaluaciones).selectinload(Evaluacion.analisis),
+            selectinload(Entrega.evaluaciones)
+            .selectinload(Evaluacion.retroalimentacion),
+        )
+        if retroalimentacion is not None:
+            consulta = consulta.where(Entrega.evaluaciones.any(
+                Evaluacion.retroalimentacion.has(
+                    Retroalimentacion.estado == retroalimentacion)
+            ))
+    else:
+        # El estudiante solo ve lo suyo, pida lo que pida.
+        usuario_id, grupo_id = usuario.id, None
+    if practica_id is not None:
+        consulta = consulta.where(Entrega.practica_id == practica_id)
+    if usuario_id is not None:
+        consulta = consulta.where(Entrega.usuario_id == usuario_id)
+    if grupo_id is not None:
+        consulta = consulta.where(
+            Entrega.usuario.has(Usuario.grupo_id == grupo_id)
+        )
+    if estado is not None:
+        consulta = consulta.where(Entrega.estado == estado)
+    if limite is not None:
+        consulta = consulta.limit(limite)
+    return [resumen_entrega(e, usuario) for e in bd.scalars(consulta)]
+
+
+@router.get("/{entrega_id}")
+def obtener_entrega(
+    entrega_id: int,
+    usuario: Usuario = Depends(usuario_actual),
+    bd: Session = Depends(obtener_bd),
+):
+    entrega = bd.get(Entrega, entrega_id)
+    if not entrega or (
+        usuario.rol != "docente" and entrega.usuario_id != usuario.id
+    ):
+        raise HTTPException(404, "La entrega no existe.")
+    ultima = entrega.evaluaciones[-1] if entrega.evaluaciones else None
+    return {
+        **resumen_entrega(entrega, usuario),
+        "codigo": entrega.codigo,
+        "evaluacion": ver_evaluacion(ultima, usuario) if ultima else None,
+    }
+
+
+@router.post("/{entrega_id}/reevaluar", status_code=202,
+             dependencies=[Depends(solo_docente)])
+def reevaluar(entrega_id: int, bd: Session = Depends(obtener_bd)):
+    """Solo para fallos del sistema. La evaluación fallida queda registrada."""
+    entrega = bd.get(Entrega, entrega_id)
+    if not entrega:
+        raise HTTPException(404, "La entrega no existe.")
+    if entrega.estado != "error_sistema":
+        raise HTTPException(
+            409, "Solo se reevalúan las entregas con error del sistema.")
+    entrega.estado = "pendiente"
+    bd.commit()
+    return {"estado": entrega.estado}

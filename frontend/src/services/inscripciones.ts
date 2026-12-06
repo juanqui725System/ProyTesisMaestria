@@ -1,0 +1,15 @@
+import type { Inscripcion } from '../types'
+import { pedir } from './http'
+
+export const listarInscripciones = () => pedir<Inscripcion[]>('/inscripciones')
+
+export const crearInscripcion = (grupo_id: number, vence: string | null) =>
+  pedir<Inscripcion>('/inscripciones', { grupo_id, vence })
+
+export const eliminarInscripcion = (id: number) =>
+  pedir<void>(`/inscripciones/${id}`, undefined, 'DELETE')
+
+export const cambiarInscripcion = (
+  id: number,
+  cambios: { activo?: boolean; vence?: string | null },
+) => pedir<void>(`/inscripciones/${id}`, cambios, 'PATCH')

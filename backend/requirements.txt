@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+psycopg[binary]
+anthropic>=2.14
+# Para las pruebas de la API
+httpx
