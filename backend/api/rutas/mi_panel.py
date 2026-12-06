@@ -4,10 +4,11 @@ from collections import Counter
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
-from sqlalchemy.orm import Session, defer, selectinload
+from sqlalchemy.orm import Session, defer, joinedload, selectinload
 
 from ..base_datos import obtener_bd
 from ..modelos import Analisis, Entrega, Evaluacion, Practica, Usuario
+from ..permisos import cursos_del_estudiante
 from ..seguridad import usuario_actual
 
 router = APIRouter(tags=["panel"])
@@ -33,9 +34,14 @@ def mas_frecuentes(cuenta):
 def mi_panel(
     usuario: Usuario = Depends(usuario_actual), bd: Session = Depends(obtener_bd)
 ):
-    # Solo prácticas publicadas: las ocultas no se pueden abrir.
+    # Solo prácticas publicadas de los cursos en que está inscrito: las demás
+    # no se pueden abrir.
     practicas = bd.scalars(
-        select(Practica).where(Practica.publicada).order_by(Practica.id)
+        select(Practica)
+        .where(Practica.publicada,
+               Practica.curso_id.in_(cursos_del_estudiante(bd, usuario)))
+        .options(joinedload(Practica.curso))
+        .order_by(Practica.id)
     ).all()
     titulos = {p.id: p.titulo for p in practicas}
     entregas = bd.scalars(
@@ -73,6 +79,7 @@ def mi_panel(
             estado = "en_curso" if propias else "sin_enviar"
         filas.append({
             "id": practica.id, "titulo": practica.titulo, "estado": estado,
+            "curso": practica.curso.nombre,
             "intentos": len(propias),
             "mejor": max((u.casos_superados for u in evaluadas), default=None),
             "casos": len(practica.casos),

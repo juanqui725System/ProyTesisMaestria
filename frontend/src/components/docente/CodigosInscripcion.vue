@@ -8,7 +8,7 @@ import {
 } from "../../services/inscripciones";
 import type { Grupo, Inscripcion } from "../../types";
 
-const props = defineProps<{ grupos: Grupo[] }>();
+const props = defineProps<{ cursoId: number; grupos: Grupo[] }>();
 // Avisa a la página para que actualice los contadores de los grupos.
 const emit = defineEmits<{ cambio: [] }>();
 
@@ -19,7 +19,7 @@ const aviso = ref("");
 const hoy = new Date().toLocaleDateString("en-CA"); // AAAA-MM-DD
 
 async function cargar() {
-  codigos.value = await listarInscripciones();
+  codigos.value = await listarInscripciones(props.cursoId);
 }
 
 async function intentar(accion: () => Promise<unknown>, exito = "") {
@@ -97,21 +97,21 @@ onMounted(() => cargar().catch((e: Error) => (error.value = e.message)));
   <section class="tarjeta">
     <h2>Códigos de inscripción</h2>
     <p class="nota">
-      Entrega un código a cada paralelo. Los estudiantes se registran solos con su
-      correo y el código los ubica en el grupo. Desactívalo si se difunde fuera
+      Entrega un código a cada paralelo. Los estudiantes se registran solos, o se
+      unen desde su cuenta si ya tienen una, y el código los ubica en el paralelo. Desactívalo si se difunde fuera
       del curso.
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="aviso" class="exito" role="status">{{ aviso }}</p>
 
     <p v-if="!grupos.length" class="aviso">
-      Crea primero un grupo para poder generar su código.
+      Crea primero un paralelo para poder generar su código.
     </p>
     <form v-else class="fila" @submit.prevent="crear">
       <label>
-        Grupo
+        Paralelo
         <select v-model="nuevo.grupo_id" required>
-          <option :value="null" disabled>Elige un grupo</option>
+          <option :value="null" disabled>Elige un paralelo</option>
           <option v-for="g in grupos" :key="g.id" :value="g.id">
             {{ g.nombre }} ({{ g.tipo }})
           </option>
@@ -129,7 +129,7 @@ onMounted(() => cargar().catch((e: Error) => (error.value = e.message)));
         <thead>
           <tr>
             <th>Código</th>
-            <th>Grupo</th>
+            <th>Paralelo</th>
             <th>Vence</th>
             <th class="numero">Registrados</th>
             <th>Estado</th>

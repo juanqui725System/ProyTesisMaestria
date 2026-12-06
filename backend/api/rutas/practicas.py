@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .. import esquemas
 from ..base_datos import obtener_bd
 from ..modelos import CasoPrueba, Entrega, Practica, Usuario
+from ..permisos import cursos_del_docente, cursos_del_estudiante, exigir_curso
 from ..seguridad import solo_docente, usuario_actual
 from .comun import guardar
 
@@ -33,6 +34,7 @@ def ver_practica(practica, usuario):
         casos.append(datos)
     return {
         "id": practica.id, "titulo": practica.titulo,
+        "curso_id": practica.curso_id, "curso": practica.curso.nombre,
         "enunciado": practica.enunciado, "lenguaje": practica.lenguaje,
         "formato_entrada": practica.formato_entrada,
         "formato_salida": practica.formato_salida,
@@ -43,22 +45,41 @@ def ver_practica(practica, usuario):
 
 
 def buscar_practica(bd, practica_id, usuario):
+    """Un docente accede a las prácticas de sus cursos; un estudiante, a las
+    publicadas de los cursos en que está inscrito. Lo demás no existe."""
     practica = bd.get(Practica, practica_id)
-    if not practica or (usuario.rol != "docente" and not practica.publicada):
-        raise HTTPException(404, "La práctica no existe.")
-    return practica
+    if practica:
+        if usuario.rol == "docente":
+            visible = practica.curso_id in cursos_del_docente(bd, usuario)
+        else:
+            visible = practica.publicada and (
+                practica.curso_id in cursos_del_estudiante(bd, usuario))
+        if visible:
+            return practica
+    raise HTTPException(404, "La práctica no existe.")
 
 
 @router.get("")
 def listar_practicas(
-    usuario: Usuario = Depends(usuario_actual), bd: Session = Depends(obtener_bd)
+    curso_id: int | None = None,
+    usuario: Usuario = Depends(usuario_actual),
+    bd: Session = Depends(obtener_bd),
 ):
-    consulta = select(Practica).order_by(Practica.id)
+    if usuario.rol == "docente":
+        cursos = cursos_del_docente(bd, usuario)
+    else:
+        cursos = cursos_del_estudiante(bd, usuario)
+    if curso_id is not None:
+        cursos = cursos & {curso_id}
+    consulta = (
+        select(Practica).where(Practica.curso_id.in_(cursos))
+        .options(joinedload(Practica.curso)).order_by(Practica.id))
     if usuario.rol != "docente":
         consulta = consulta.where(Practica.publicada)
     return [
         {"id": p.id, "titulo": p.titulo, "lenguaje": p.lenguaje,
-         "publicada": p.publicada}
+         "publicada": p.publicada, "curso_id": p.curso_id,
+         "curso": p.curso.nombre}
         for p in bd.scalars(consulta)
     ]
 
@@ -75,8 +96,13 @@ def obtener_practica(
     return datos
 
 
-@router.post("", status_code=201, dependencies=[Depends(solo_docente)])
-def crear_practica(datos: esquemas.PracticaNueva, bd: Session = Depends(obtener_bd)):
+@router.post("", status_code=201)
+def crear_practica(
+    datos: esquemas.PracticaNueva,
+    docente: Usuario = Depends(solo_docente),
+    bd: Session = Depends(obtener_bd),
+):
+    exigir_curso(bd, docente, datos.curso_id)
     practica = Practica(**datos.model_dump(exclude={"casos"}))
     practica.casos = [CasoPrueba(**caso.model_dump()) for caso in datos.casos]
     guardar(bd, practica, "No se pudo guardar la práctica.")
@@ -102,7 +128,8 @@ def cambiar_practica(
         raise HTTPException(
             409, "La práctica ya tiene entregas: no se pueden cambiar sus casos "
                  "ni sus límites. Duplícala para crear una versión nueva.")
-    for campo, valor in datos.model_dump(exclude={"casos"}).items():
+    # Una práctica no cambia de curso: sus entregas pertenecen a él.
+    for campo, valor in datos.model_dump(exclude={"casos", "curso_id"}).items():
         setattr(practica, campo, valor)
     if cambian_casos:
         practica.casos = [CasoPrueba(**caso) for caso in nuevos]

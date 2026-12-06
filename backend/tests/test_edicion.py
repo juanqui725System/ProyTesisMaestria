@@ -1,4 +1,4 @@
-"""Corrección de errores: grupos, códigos de inscripción y correos."""
+"""Corrección de errores: paralelos, códigos de inscripción y datos de estudiantes."""
 
 import unittest
 
@@ -17,29 +17,29 @@ class PruebasEdicion(unittest.TestCase):
 
     acceder = lambda self, *a: test_api.PruebasApi.acceder(self, *a)
     enviar = lambda self: test_api.PruebasApi.enviar(self)
+    id_estudiante = lambda self, *a, **k: test_api.PruebasApi.id_estudiante(
+        self, *a, **k)
 
     def grupo(self, nombre="Paralelo A", tipo="experimental"):
         respuesta = self.cliente.post(
-            "/grupos", headers=self.docente, json={"nombre": nombre, "tipo": tipo})
+            "/grupos", headers=self.docente,
+            json={"curso_id": self.curso, "nombre": nombre, "tipo": tipo})
         self.assertEqual(respuesta.status_code, 201, respuesta.text)
         return respuesta.json()["id"]
 
     def ver_grupo(self, numero):
-        grupos = self.cliente.get("/grupos", headers=self.docente).json()
+        grupos = self.cliente.get(
+            f"/grupos?curso_id={self.curso}", headers=self.docente).json()
         return next(g for g in grupos if g["id"] == numero)
 
     def cambiar_grupo(self, numero, **datos):
         return self.cliente.patch(
             f"/grupos/{numero}", headers=self.docente, json=datos)
 
-    def id_de(self, codigo):
-        lista = self.cliente.get("/usuarios", headers=self.docente).json()
-        return next(u["id"] for u in lista if u["codigo"] == codigo)
-
     def mover(self, codigo, grupo):
-        self.cliente.patch(
-            f"/usuarios/{self.id_de(codigo)}", headers=self.docente,
-            json={"grupo_id": grupo}).raise_for_status()
+        self.cliente.put(
+            f"/cursos/{self.curso}/estudiantes/{self.id_estudiante(codigo)}",
+            headers=self.docente, json={"grupo_id": grupo}).raise_for_status()
 
     def registrar(self, grupo, correo="ana@correo.com"):
         codigo = self.cliente.post(
@@ -47,14 +47,15 @@ class PruebasEdicion(unittest.TestCase):
             json={"grupo_id": grupo}).json()
         respuesta = self.cliente.post("/registro", json={
             "correo": correo, "clave": "clave-segura",
+            "nombres": "Ana", "apellidos": "Pérez",
             "codigo_inscripcion": codigo["codigo"], "consentimiento": True,
             "version_consentimiento": consentimiento.VERSION})
         self.assertEqual(respuesta.status_code, 201, respuesta.text)
         return codigo, respuesta.json()
 
-    # --- grupos ---
+    # --- paralelos ---
 
-    def test_corregir_nombre_y_tipo_de_un_grupo_sin_entregas(self):
+    def test_corregir_nombre_y_tipo_de_un_paralelo_sin_entregas(self):
         numero = self.grupo("Paralelo Z", "control")
         self.assertEqual(self.cambiar_grupo(
             numero, nombre="  Paralelo B ", tipo="experimental").status_code, 204)
@@ -62,27 +63,34 @@ class PruebasEdicion(unittest.TestCase):
         self.assertEqual((grupo["nombre"], grupo["tipo"]),
                          ("Paralelo B", "experimental"))
 
-    def test_nombre_repetido(self):
+    def test_nombre_repetido_solo_dentro_del_mismo_curso(self):
         self.grupo("Uno")
         otro = self.grupo("Dos")
         self.assertEqual(self.cambiar_grupo(otro, nombre="Uno").status_code, 409)
+        # En otro curso puede haber un paralelo con el mismo nombre.
+        otro_curso = self.cliente.post(
+            "/cursos", headers=self.docente,
+            json={"nombre": "Algoritmos", "gestion": "1/2027"}).json()["id"]
+        repetido = self.cliente.post(
+            "/grupos", headers=self.docente,
+            json={"curso_id": otro_curso, "nombre": "Uno", "tipo": "control"})
+        self.assertEqual(repetido.status_code, 201)
 
     def test_con_entregas_solo_se_corrige_el_nombre(self):
-        numero = self.grupo()
-        self.mover("est-001", numero)
+        self.assertTrue(self.ver_grupo(self.paralelo)["estudiantes"] >= 2)
         self.enviar()
-        self.assertTrue(self.ver_grupo(numero)["con_entregas"])
-        bloqueado = self.cambiar_grupo(numero, tipo="control")
+        self.assertTrue(self.ver_grupo(self.paralelo)["con_entregas"])
+        bloqueado = self.cambiar_grupo(self.paralelo, tipo="control")
         self.assertEqual(bloqueado.status_code, 409)
         self.assertIn("comparación", bloqueado.json()["detail"])
         self.assertEqual(self.cambiar_grupo(
-            numero, nombre="Corregido").status_code, 204)
+            self.paralelo, nombre="Corregido").status_code, 204)
         # Repetir el mismo tipo no es un cambio.
         self.assertEqual(self.cambiar_grupo(
-            numero, tipo="experimental").status_code, 204)
-        self.assertEqual(self.ver_grupo(numero)["tipo"], "experimental")
+            self.paralelo, tipo="experimental").status_code, 204)
+        self.assertEqual(self.ver_grupo(self.paralelo)["tipo"], "experimental")
 
-    def test_conteos_del_grupo(self):
+    def test_conteos_del_paralelo(self):
         numero = self.grupo()
         self.mover("est-001", numero)
         self.registrar(numero)
@@ -90,13 +98,13 @@ class PruebasEdicion(unittest.TestCase):
         self.assertEqual((grupo["estudiantes"], grupo["codigos"]), (2, 1))
         self.assertFalse(grupo["con_entregas"])
 
-    def test_eliminar_solo_un_grupo_vacio(self):
+    def test_eliminar_solo_un_paralelo_vacio(self):
         con_estudiante = self.grupo("Con estudiante")
         self.mover("est-001", con_estudiante)
         ruta = f"/grupos/{con_estudiante}"
         self.assertEqual(
             self.cliente.delete(ruta, headers=self.docente).status_code, 409)
-        self.mover("est-001", None)
+        self.mover("est-001", self.paralelo)
         self.assertEqual(
             self.cliente.delete(ruta, headers=self.docente).status_code, 204)
 
@@ -115,7 +123,7 @@ class PruebasEdicion(unittest.TestCase):
         self.assertEqual(
             self.cliente.delete(ruta, headers=self.docente).status_code, 404)
 
-    def test_el_estudiante_no_edita_grupos(self):
+    def test_el_estudiante_no_edita_paralelos(self):
         numero = self.grupo()
         for respuesta in (
             self.cliente.patch(f"/grupos/{numero}", headers=self.estudiante,
@@ -141,16 +149,17 @@ class PruebasEdicion(unittest.TestCase):
         self.assertEqual(self.cliente.delete(
             "/inscripciones/9999", headers=self.docente).status_code, 404)
 
-    # --- correo y código de un estudiante ---
+    # --- datos de un estudiante ---
 
-    def test_corregir_el_correo(self):
+    def test_corregir_correo_y_nombres(self):
         numero = self.grupo()
         _, cuenta = self.registrar(numero, "ana@correo.con")
-        usuario = self.id_de(cuenta["codigo"])
-        ruta = f"/usuarios/{usuario}"
+        usuario = self.id_estudiante(cuenta["codigo"])
+        ruta = f"/estudiantes/{usuario}"
         self.assertEqual(self.cliente.patch(
             ruta, headers=self.docente,
-            json={"correo": " ANA@correo.com "}).status_code, 204)
+            json={"correo": " ANA@correo.com ", "nombres": "  Ana   María ",
+                  "apellidos": "Pérez Rojas", "apodo": ""}).status_code, 204)
 
         viejo = self.cliente.post("/acceso", json={
             "codigo": "ana@correo.con", "clave": "clave-segura"})
@@ -159,30 +168,32 @@ class PruebasEdicion(unittest.TestCase):
             "codigo": "ana@correo.com", "clave": "clave-segura"})
         self.assertEqual(nuevo.status_code, 200)
         self.assertEqual(nuevo.json()["codigo"], cuenta["codigo"])
-        lista = self.cliente.get("/usuarios", headers=self.docente).json()
-        self.assertEqual(
-            next(u for u in lista if u["id"] == usuario)["correo"],
-            "ana@correo.com")
+        self.assertEqual(nuevo.json()["nombre"], "Ana María Pérez Rojas")
+        lista = self.cliente.get(
+            f"/estudiantes?curso_id={self.curso}", headers=self.docente).json()
+        fila = next(u for u in lista if u["id"] == usuario)
+        self.assertEqual((fila["correo"], fila["nombres"]),
+                         ("ana@correo.com", "Ana María"))
 
     def test_correo_invalido_repetido_o_de_cuenta_manual(self):
         numero = self.grupo()
         self.registrar(numero, "uno@correo.com")
         _, otra = self.registrar(numero, "dos@correo.com")
-        ruta = f"/usuarios/{self.id_de(otra['codigo'])}"
+        ruta = f"/estudiantes/{self.id_estudiante(otra['codigo'])}"
         for correo, esperado in (("sin-arroba", 422), ("uno@correo.com", 409)):
             respuesta = self.cliente.patch(
                 ruta, headers=self.docente, json={"correo": correo})
             self.assertEqual(respuesta.status_code, esperado, correo)
         manual = self.cliente.patch(
-            f"/usuarios/{self.id_de('est-001')}", headers=self.docente,
-            json={"correo": "nuevo@correo.com"})
+            f"/estudiantes/{self.id_estudiante('est-001')}",
+            headers=self.docente, json={"correo": "nuevo@correo.com"})
         self.assertEqual(manual.status_code, 409)
         self.assertIn("manualmente", manual.json()["detail"])
 
     def test_codigo_repetido_dice_cual_es_el_problema(self):
         respuesta = self.cliente.patch(
-            f"/usuarios/{self.id_de('est-001')}", headers=self.docente,
-            json={"codigo": "est-002"})
+            f"/estudiantes/{self.id_estudiante('est-001')}",
+            headers=self.docente, json={"codigo": "est-002"})
         self.assertEqual(respuesta.status_code, 409)
         self.assertIn("código", respuesta.json()["detail"])
 

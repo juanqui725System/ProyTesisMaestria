@@ -3,6 +3,8 @@ import { estado } from '../store/sesion'
 import type { Rol } from '../types'
 import DetalleEntrega from '../views/docente/DetalleEntrega.vue'
 import EditarPractica from '../views/docente/EditarPractica.vue'
+import GestionCursos from '../views/docente/GestionCursos.vue'
+import GestionDocentes from '../views/docente/GestionDocentes.vue'
 import GestionEstudiantes from '../views/docente/GestionEstudiantes.vue'
 import GestionPracticas from '../views/docente/GestionPracticas.vue'
 import PanelDocente from '../views/docente/PanelDocente.vue'
@@ -16,6 +18,8 @@ import Registro from '../views/Registro.vue'
 declare module 'vue-router' {
   interface RouteMeta {
     rol?: Rol
+    /** Solo para administradores. */
+    admin?: boolean
   }
 }
 
@@ -36,6 +40,12 @@ export const rutas = createRouter({
     { path: '/practicas/:id(\\d+)', component: VistaPractica, meta: estudiante },
 
     { path: '/docente/panel', component: PanelDocente, meta: docente },
+    { path: '/docente/cursos', component: GestionCursos, meta: docente },
+    {
+      path: '/docente/docentes',
+      component: GestionDocentes,
+      meta: { ...docente, admin: true },
+    },
     { path: '/docente/practicas', component: GestionPracticas, meta: docente },
     { path: '/docente/practicas/nueva', component: EditarPractica, meta: docente },
     { path: '/docente/practicas/:id(\\d+)', component: EditarPractica, meta: docente },
@@ -53,7 +63,11 @@ rutas.beforeEach((destino) => {
   if (!estado.sesion) {
     return publica ? true : { name: 'ingreso' }
   }
-  if (publica || destino.meta.rol !== estado.sesion.rol) {
+  if (
+    publica ||
+    destino.meta.rol !== estado.sesion.rol ||
+    (destino.meta.admin && !estado.sesion.administrador)
+  ) {
     return inicio()
   }
 })

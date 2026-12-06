@@ -53,17 +53,27 @@ class PruebasApi(unittest.TestCase):
         self.cliente = TestClient(app)
 
         with self.Sesion() as bd:
-            bd.add(Usuario(codigo="docente", rol="docente",
+            bd.add(Usuario(codigo="docente", rol="docente", administrador=True,
                            clave=proteger_clave("clave-docente")))
             bd.commit()
         self.docente = self.acceder("docente", "clave-docente")
+        self.curso = self.cliente.post(
+            "/cursos", headers=self.docente,
+            json={"nombre": "Programación I", "gestion": "1/2027"}).json()["id"]
+        self.paralelo = self.cliente.post(
+            "/grupos", headers=self.docente,
+            json={"curso_id": self.curso, "nombre": "A",
+                  "tipo": "experimental"}).json()["id"]
         for codigo in ("est-001", "est-002"):
-            self.cliente.post("/usuarios", headers=self.docente,
-                              json={"codigo": codigo, "clave": "clave-segura"})
+            self.cliente.post(
+                "/estudiantes", headers=self.docente,
+                json={"grupo_id": self.paralelo, "codigo": codigo,
+                      "clave": "clave-segura"})
         self.estudiante = self.acceder("est-001", "clave-segura")
         self.otro = self.acceder("est-002", "clave-segura")
         self.practica = self.cliente.post(
             "/practicas", headers=self.docente, json={
+                "curso_id": self.curso,
                 "titulo": "Suma", "enunciado": "Suma dos números.",
                 "publicada": True,
                 "casos": [
@@ -73,6 +83,11 @@ class PruebasApi(unittest.TestCase):
                 ],
             }).json()["id"]
 
+    def id_estudiante(self, codigo, cabecera=None, curso=None):
+        lista = self.cliente.get(
+            f"/estudiantes?curso_id={curso or self.curso}",
+            headers=cabecera or self.docente).json()
+        return next(u["id"] for u in lista if u["codigo"] == codigo)
     def acceder(self, codigo, clave):
         respuesta = self.cliente.post(
             "/acceso", json={"codigo": codigo, "clave": clave})
@@ -181,8 +196,9 @@ class PruebasApi(unittest.TestCase):
         intentos = [
             self.cambiar(self.datos_practica(), self.estudiante),
             self.cliente.delete(ruta, headers=self.estudiante),
-            self.cliente.get("/usuarios", headers=self.estudiante),
-            self.cliente.patch("/usuarios/3", headers=self.estudiante,
+            self.cliente.get(f"/estudiantes?curso_id={self.curso}",
+                             headers=self.estudiante),
+            self.cliente.patch("/estudiantes/3", headers=self.estudiante,
                                json={"clave": "otra-clave-larga"}),
             self.cliente.post(f"/entregas/{entrega}/reevaluar",
                               headers=self.estudiante),
@@ -198,27 +214,28 @@ class PruebasApi(unittest.TestCase):
             f"/entregas?usuario_id={autor}", headers=self.otro).json()
         self.assertEqual(ajenas, [])
 
-    def test_filtro_por_grupo_y_cambio_de_grupo(self):
-        grupo = self.cliente.post(
+    def test_filtro_por_grupo_y_cambio_de_paralelo(self):
+        otro = self.cliente.post(
             "/grupos", headers=self.docente,
-            json={"nombre": "G1", "tipo": "control"}).json()["id"]
+            json={"curso_id": self.curso, "nombre": "B",
+                  "tipo": "control"}).json()["id"]
         self.enviar()
-        ruta = f"/entregas?grupo_id={grupo}"
+        ruta = f"/entregas?grupo_id={otro}"
         self.assertEqual(
             self.cliente.get(ruta, headers=self.docente).json(), [])
-        usuarios = self.cliente.get("/usuarios", headers=self.docente).json()
-        self.assertNotIn("clave", usuarios[0])
-        numero = next(u["id"] for u in usuarios if u["codigo"] == "est-001")
-        self.cliente.patch(f"/usuarios/{numero}", headers=self.docente,
-                           json={"grupo_id": grupo}).raise_for_status()
+        lista = self.cliente.get(
+            f"/estudiantes?curso_id={self.curso}", headers=self.docente).json()
+        self.assertNotIn("clave", lista[0])
+        numero = self.id_estudiante("est-001")
+        self.cliente.put(
+            f"/cursos/{self.curso}/estudiantes/{numero}", headers=self.docente,
+            json={"grupo_id": otro}).raise_for_status()
         self.assertEqual(
             len(self.cliente.get(ruta, headers=self.docente).json()), 1)
-
     def test_cambiar_codigo_conserva_el_historial(self):
         self.enviar()
-        usuarios = self.cliente.get("/usuarios", headers=self.docente).json()
-        numero = next(u["id"] for u in usuarios if u["codigo"] == "est-001")
-        ruta = f"/usuarios/{numero}"
+        numero = self.id_estudiante("est-001")
+        ruta = f"/estudiantes/{numero}"
         repetido = self.cliente.patch(
             ruta, headers=self.docente, json={"codigo": "est-002"})
         self.assertEqual(repetido.status_code, 409)
@@ -238,9 +255,8 @@ class PruebasApi(unittest.TestCase):
         self.assertEqual(len(entregas), 1)
 
     def test_clave_nueva_cierra_sesiones(self):
-        usuarios = self.cliente.get("/usuarios", headers=self.docente).json()
-        numero = next(u["id"] for u in usuarios if u["codigo"] == "est-001")
-        self.cliente.patch(f"/usuarios/{numero}", headers=self.docente,
+        numero = self.id_estudiante("est-001")
+        self.cliente.patch(f"/estudiantes/{numero}", headers=self.docente,
                            json={"clave": "clave-renovada"}).raise_for_status()
         self.assertEqual(self.cliente.get(
             "/practicas", headers=self.estudiante).status_code, 401)
@@ -264,8 +280,9 @@ class PruebasApi(unittest.TestCase):
 
     def test_estudiante_no_crea_usuarios(self):
         respuesta = self.cliente.post(
-            "/usuarios", headers=self.estudiante,
-            json={"codigo": "intruso", "clave": "clave-segura", "rol": "docente"})
+            "/estudiantes", headers=self.estudiante,
+            json={"grupo_id": self.paralelo, "codigo": "intruso",
+                  "clave": "clave-segura"})
         self.assertEqual(respuesta.status_code, 403)
 
     def test_casos_ocultos_en_la_practica(self):

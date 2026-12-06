@@ -63,29 +63,90 @@ solución a la práctica "Suma":
 Todo queda enlazado con números: la observación apunta a la retroalimentación, esta a
 la evaluación, esta a la entrega, y la entrega al estudiante y a la práctica.
 
-## 3. Las 14 tablas, una por una
+## 3. Las 17 tablas, una por una
 
-### grupos
+### cursos
 
-**Para qué sirve:** representar el grupo experimental y el grupo de control de tu
-investigación.
+**Para qué sirve:** representar una materia en una gestión, por ejemplo
+*Programación I, 1/2027*. Es lo que permite usar el sistema con otras materias y
+otros docentes: todo lo demás cuelga de un curso.
 
 | Columna | Detalle |
 |---|---|
-| `id` | Número que identifica el grupo |
-| `nombre` | Único, para no crear dos grupos iguales |
-| `tipo` | `experimental` o `control` |
+| `nombre`, `gestion` | Juntos son únicos: no puede haber dos "Programación I 1/2027" |
+| `activo` | Un curso archivado deja de verse, pero conserva todos sus datos |
+| `mostrar_nombres` | Si es falso, el docente ve solo códigos anónimos al revisar |
 
-**Por qué es una tabla aparte:** muchos estudiantes comparten un mismo grupo. Si
-el grupo fuera un texto dentro de `usuarios`, alguien podría escribir
-"Experimental", "experimental" y "Exp.", y las estadísticas por grupo saldrían
-mal. Con una tabla, el grupo se define una vez y se elige de una lista.
+**Por qué existe:** antes todo era de un solo curso. Con esta tabla, las
+prácticas, los paralelos y los estudiantes de una materia no se mezclan con los de
+otra, y el semestre siguiente se crea un curso nuevo sin tocar el anterior.
 
-**Detalle importante:** el `tipo` decide si el estudiante recibe retroalimentación
-de la IA. El grupo de control no la recibe.
+**`mostrar_nombres`:** en la revisión de entregas, ver el nombre del estudiante
+puede influir en cómo se juzga una respuesta. Por defecto está apagado, y el
+docente decide por curso.
 
 ---
 
+### curso_docentes
+
+**Para qué sirve:** indicar qué docentes dictan cada curso.
+
+Es una **tabla intermedia**: un curso puede tener varios docentes, y un docente
+puede dictar varios cursos (relación de muchos a muchos). Cada fila es una pareja
+(curso, docente). Su clave primaria es la combinación de ambas columnas, así que
+la misma pareja no se repite.
+
+**Regla importante:** cada docente solo accede a los datos de sus cursos. Si pide
+un curso ajeno, el sistema responde que no existe, para no revelar que existe. El
+administrador ve todos los cursos.
+
+---
+
+### grupos (paralelos)
+
+**Para qué sirve:** representar un paralelo de un curso. Además cumple el papel de
+**condición del estudio**: su tipo es `experimental` o `control`.
+
+| Columna | Detalle |
+|---|---|
+| `curso_id` | A qué curso pertenece |
+| `nombre` | Por ejemplo "A". Es único **dentro del curso**, no en todo el sistema |
+| `tipo` | `experimental` recibe retroalimentación de la IA; `control` no |
+
+**Por qué el nombre es único por curso:** dos cursos distintos pueden tener un
+paralelo "A". Antes el nombre era único en todo el sistema, y se cambió al
+agregar cursos.
+
+**Por qué el tipo es del paralelo y no del estudiante:** así el docente asigna la
+condición por paralelo, como exige un diseño cuasi-experimental, y no puede
+cambiarse una vez que hay entregas.
+
+---
+
+### matriculas
+
+**Para qué sirve:** indicar en qué paralelo está cada estudiante. Reemplaza a la
+antigua columna `grupo_id` de `usuarios`.
+
+| Columna | Detalle |
+|---|---|
+| `usuario_id`, `grupo_id` | El estudiante y su paralelo. La pareja es única |
+| `activa` | Si es falso, el docente lo retiró del curso |
+| `codigo_inscripcion_id` | Con qué código de inscripción entró, si fue así |
+
+**Por qué una tabla y no una columna:** un estudiante puede estar en **varios
+cursos** a la vez o en semestres distintos, con la misma cuenta. Cada inscripción
+es una fila.
+
+**Retirar no borra:** el estudiante pierde acceso a las prácticas de ese curso,
+pero conserva su historial y sus otros cursos. Antes se bloqueaba la cuenta
+completa, lo cual habría afectado a los demás docentes.
+
+**Detalle importante para tu investigación:** una misma persona puede ser de
+control en un curso y experimental en otro. Por eso la condición se determina por
+el paralelo **del curso de la práctica**, no por el estudiante.
+
+---
 ### usuarios
 
 **Para qué sirve:** guardar las cuentas de estudiantes y docentes **sin datos

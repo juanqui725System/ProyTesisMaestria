@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import FormularioCaso from '../../components/docente/FormularioCaso.vue'
 import { cambiarPractica, crearPractica, obtenerPractica } from '../../services/practicas'
+import SinCurso from '../../components/docente/SinCurso.vue'
+import { cursos } from '../../store/curso'
 import type { DatosPractica } from '../../types'
 import { LENGUAJES } from '../../utils/textos'
 
@@ -17,6 +19,7 @@ const casoVacio = () => ({ nombre: '', entrada: '', salida: '', oculto: false })
 const claves = ref<number[]>([siguiente++])
 
 const datos = ref<DatosPractica>({
+  curso_id: cursos.actual ?? 0,
   titulo: '',
   enunciado: '',
   formato_entrada: '',
@@ -44,6 +47,8 @@ onMounted(async () => {
   try {
     const practica = await obtenerPractica(origen)
     datos.value = {
+      // Una práctica editada conserva su curso; una copia va al curso actual.
+      curso_id: id ? practica.curso_id! : (cursos.actual ?? practica.curso_id!),
       titulo: id ? practica.titulo : `${practica.titulo} (copia)`.slice(0, 200),
       enunciado: practica.enunciado,
       formato_entrada: practica.formato_entrada,
@@ -80,6 +85,10 @@ function quitar(i: number) {
 
 async function guardar() {
   error.value = ''
+  if (!datos.value.curso_id) {
+    error.value = 'Elige o crea un curso antes de guardar.'
+    return
+  }
   guardando.value = true
   try {
     if (id) await cambiarPractica(id, datos.value)
@@ -101,6 +110,7 @@ onBeforeRouteLeave((destino) => {
 
 <template>
   <div>
+    <SinCurso v-if="!id" />
     <h1>{{ id ? 'Editar práctica' : 'Nueva práctica' }}</h1>
     <p v-if="!listo && !error">Cargando…</p>
     <p v-if="error && !listo" class="error" role="alert">{{ error }}</p>

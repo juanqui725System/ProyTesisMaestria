@@ -70,37 +70,55 @@ Luego tres terminales:
 Para saber qué está funcionando y qué falta, desde la carpeta del proyecto:
 `powershell -ExecutionPolicy Bypass -File .\verificar.ps1`
 
+## Cursos, paralelos y docentes
+
+Todo se organiza por **curso** (una materia en una gestión): sus prácticas,
+paralelos, estudiantes y entregas. Cada docente ve solo los cursos en que está
+agregado; un **administrador** además crea docentes y ve todos los cursos.
+
+- Al ingresar, el docente elige el curso en el selector de arriba. Si no tiene
+  ninguno, crea el primero en **Cursos**.
+- **Cursos:** crear, archivar, agregar o quitar docentes (por correo o código) y
+  decidir si se muestran nombres reales al revisar entregas.
+- Al agregar un docente a un curso se elige si dicta **todos los paralelos** o
+  solo algunos (también se cambia después, con **Cambiar paralelos**). Quien
+  dicta solo algunos ve únicamente los estudiantes, códigos de inscripción,
+  entregas y cifras de esos paralelos; no puede crear paralelos ni asignar
+  docentes. Las prácticas son del curso completo.
+- **Docentes** (solo administradores): crear cuentas, cambiar claves, bloquear y
+  dar o quitar el permiso de administrador.
+- La primera cuenta docente (`python -m api.crear_docente <codigo>`) es
+  administradora.
+- Un paralelo es un grupo del curso; su tipo (experimental o de control) es la
+  condición del estudio.
+
+Para guardar una versión del proyecto: `git add -A` y `git commit`. La versión
+anterior a los cursos está marcada con la etiqueta `antes-de-cursos`; para
+volver a verla: `git checkout antes-de-cursos`. Haz copias de seguridad de la
+base antes de cambios grandes (carpeta `respaldos/`, no se sube al repositorio).
+
 ## Cuentas y registro de estudiantes
 
-No hay claves predefinidas. La cuenta del docente se crea con
-`python -m api.crear_docente`.
+No hay claves predefinidas. Los estudiantes se registran solos:
 
-**Los estudiantes se registran solos:**
-
-1. El docente abre **Estudiantes**, crea un **código de inscripción** para cada
+1. El docente, dentro de su curso, crea un **código de inscripción** para cada
    paralelo y pulsa **Copiar enlace**.
 2. Entrega el enlace o el código en clase.
-3. El estudiante se registra con su correo (cualquiera, no se verifica), una
-   clave, el código y la aceptación del consentimiento.
+3. El estudiante se registra con nombres, apellidos, un apodo opcional, su correo
+   (cualquiera, no se verifica), una clave, el código y la aceptación del
+   consentimiento.
 4. Ingresa después con su correo. El sistema le asigna un código anónimo
    (`est-014`) que es el que se usa en todos los análisis.
+5. Si ya tiene cuenta y su docente le da el código de otro curso, usa **Unirme a
+   otro curso** en su pantalla de inicio: no crea otra cuenta.
 
-El código decide el grupo del estudiante. El docente puede desactivarlo o fijar
-una fecha de vencimiento, y también bloquear cuentas.
+El código decide el paralelo del estudiante. El docente puede desactivarlo o fijar
+una fecha de vencimiento, y **retirar** estudiantes del curso (conservan su
+historial y sus otros cursos).
 
-**Corregir errores** (en la pantalla Estudiantes):
-
-- Grupos: se puede corregir el nombre siempre. El tipo (experimental o de
-  control) solo cambia mientras los estudiantes del grupo no tengan entregas, para
-  no alterar la comparación. Solo se elimina un grupo sin estudiantes ni códigos.
-- Códigos de inscripción: se puede cambiar la fecha de vencimiento y desactivarlos.
-  Se eliminan solo si nadie se registró con ellos.
-- Estudiantes: se puede corregir el código, el correo y la clave, mover de grupo y
-  bloquear. El historial no se pierde. Las cuentas creadas manualmente no tienen
-  correo.
-
-- El correo se guarda aparte de los datos de investigación y no aparece en los
-  paneles, las entregas ni las exportaciones.
+- Los datos personales (nombres, apellidos, apodo, correo) se guardan aparte de
+  los datos de investigación y no aparecen en los paneles, las entregas ni las
+  exportaciones. Si el curso lo permite, el docente ve el nombre en la revisión.
 - **El texto de consentimiento es un borrador.** Debe reemplazarse por el
   aprobado por tu director o comité de ética en `backend/api/consentimiento.py`,
   cambiando también `VERSION`.
@@ -111,10 +129,8 @@ una fecha de vencimiento, y también bloquear cuentas.
   `localhost` solo funciona en este computador.
 
 Para cambiar la clave de cualquier cuenta, desde `backend`:
-`.\.venv\Scripts\python.exe -m api.cambiar_clave <codigo>`. El docente también puede
-cambiar la de un estudiante en la web. Puedes ingresar con el correo o con el
-código anónimo.
-
+`.\.venv\Scripts\python.exe -m api.cambiar_clave <codigo>`. Puedes ingresar con el
+correo o con el código anónimo.
 ## Funciones del docente
 
 - Crear, editar, duplicar, publicar y eliminar prácticas. Con entregas
@@ -235,3 +251,5 @@ al compilar, la carpeta de salida), y límites de tiempo, memoria, procesos y sa
 Calificaciones,
 pruebas académicas, encuestas, otros lenguajes y más pruebas de seguridad (por
 ejemplo, limitar los intentos de acceso).
+#   P r o y T e s i s M a e s t r i a  
+ 

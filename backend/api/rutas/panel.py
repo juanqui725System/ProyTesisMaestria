@@ -10,10 +10,13 @@ from sqlalchemy.orm import Session, defer, joinedload, selectinload
 
 from ..base_datos import obtener_bd
 from ..modelos import (
-    Analisis, Entrega, Evaluacion, Retroalimentacion, Usuario, ahora,
+    Analisis, Entrega, Evaluacion, Matricula, Practica, Retroalimentacion,
+    Usuario, ahora,
 )
+from ..permisos import alcance_del_docente, condicion_entregas
 from ..seguridad import solo_docente
 from ..tiempo import ZONA, en_utc, inicio_del_dia
+from .entregas import nombre_visible
 
 router = APIRouter(tags=["panel"], dependencies=[Depends(solo_docente)])
 
@@ -28,15 +31,16 @@ def porcentaje(parte, total):
     return round(100 * parte / total, 1) if total else None
 
 
-def consultar(bd, practica_id, grupo_id, desde, hasta):
+def consultar(bd, alcance, cursos, practica_id, grupo_id, desde, hasta):
     consulta = (
         select(Entrega)
         .join(Usuario, Entrega.usuario_id == Usuario.id)
-        .where(Usuario.rol == "estudiante")
+        .where(Usuario.rol == "estudiante",
+               condicion_entregas(alcance, cursos))
         .options(
             defer(Entrega.codigo),
-            joinedload(Entrega.usuario),
-            joinedload(Entrega.practica),
+            joinedload(Entrega.usuario).joinedload(Usuario.identidad),
+            joinedload(Entrega.practica).joinedload(Practica.curso),
             selectinload(Entrega.evaluaciones)
             .selectinload(Evaluacion.resultados),
             selectinload(Entrega.evaluaciones)
@@ -51,7 +55,8 @@ def consultar(bd, practica_id, grupo_id, desde, hasta):
     if practica_id is not None:
         consulta = consulta.where(Entrega.practica_id == practica_id)
     if grupo_id is not None:
-        consulta = consulta.where(Usuario.grupo_id == grupo_id)
+        consulta = consulta.where(
+            Usuario.matriculas.any(Matricula.grupo_id == grupo_id))
     if desde is not None:
         consulta = consulta.where(Entrega.enviada >= inicio_del_dia(desde))
     if hasta is not None:  # incluye todo el último día
@@ -112,15 +117,20 @@ def por_practica(entregas):
 
 @router.get("/panel")
 def panel(
+    curso_id: int | None = None,
     practica_id: int | None = None,
     grupo_id: int | None = None,
     desde: date | None = None,
     hasta: date | None = None,
+    docente: Usuario = Depends(solo_docente),
     bd: Session = Depends(obtener_bd),
 ):
     if desde and hasta and desde > hasta:
         raise HTTPException(422, "La fecha inicial es posterior a la final.")
-    entregas = consultar(bd, practica_id, grupo_id, desde, hasta)
+    entregas = consultar(
+        bd, alcance_del_docente(bd, docente),
+        {curso_id} if curso_id is not None else None,
+        practica_id, grupo_id, desde, hasta)
     hoy = inicio_del_dia(ahora().astimezone(ZONA).date())
 
     # Todas las ejecuciones, incluidas las que luego se repitieron.
@@ -182,6 +192,7 @@ def panel(
         "errores": errores(calificadas),
         "pendientes": [
             {"entrega": e.id, "estudiante": e.usuario.codigo,
+             "nombre": nombre_visible(e),
              "practica": e.practica.titulo, "intento": e.intento,
              "enviada": e.enviada}
             for e, _ in pendientes[:5]

@@ -1,6 +1,6 @@
 # Modelo entidad-relación
 
-Base de datos PostgreSQL con 14 tablas. Se generó a partir de las definiciones
+Base de datos PostgreSQL con 18 tablas. Se generó a partir de las definiciones
 en `backend/api/modelos.py`. Si cambias ese archivo, actualiza `modelo-er.mmd` y
 vuelve a generar la imagen.
 
@@ -13,10 +13,15 @@ Archivos: `modelo-er.png` (imagen), `modelo-er.svg` (vectorial, para Word) y
 
 | Tabla padre | Cardinalidad | Tabla hija | Significado |
 |---|---|---|---|
-| grupos | 1 a 0..N | usuarios | Un usuario pertenece a lo sumo a un grupo |
-| grupos | 1 a 0..N | codigos_inscripcion | Cada código de inscripción lleva a un grupo |
-| usuarios | 1 a 0..1 | identidades | Quien se registró solo tiene correo; las cuentas creadas por el docente, no |
-| codigos_inscripcion | 0..1 a 0..N | identidades | Con qué código se registró cada estudiante |
+| cursos | 1 a 0..N | grupos | Un curso tiene varios paralelos |
+| cursos | 1 a 0..N | practicas | Las prácticas pertenecen a un curso |
+| cursos | N a M | usuarios (docentes) | Quiénes dictan cada curso, mediante curso_docentes |
+| grupos | N a M | usuarios (docentes) | Qué paralelos dicta cada docente, mediante grupo_docentes |
+| grupos | 1 a 0..N | matriculas | Los estudiantes de un paralelo |
+| usuarios | 1 a 0..N | matriculas | Un estudiante puede estar en varios cursos |
+| grupos | 1 a 0..N | codigos_inscripcion | Cada código de inscripción lleva a un paralelo |
+| codigos_inscripcion | 0..1 a 0..N | matriculas | Con qué código entró cada estudiante |
+| usuarios | 1 a 0..1 | identidades | Datos personales; las cuentas creadas por el docente no los tienen |
 | usuarios | 1 a 0..N | sesiones | Sesiones de acceso abiertas |
 | usuarios | 1 a 0..N | entregas | Un estudiante envía varias entregas |
 | usuarios | 0..1 a 0..N | retroalimentaciones | El docente que la revisó |
@@ -35,9 +40,14 @@ Archivos: `modelo-er.png` (imagen), `modelo-er.svg` (vectorial, para Word) y
 | Tabla | Qué guarda | Indicador que respalda |
 |---|---|---|
 | grupos | Grupos experimental y de control | Diseño cuasi-experimental |
-| usuarios | Código anónimo, clave protegida, rol, grupo y si está activa. No guarda nombre ni correo | Todos los análisis por estudiante |
-| identidades | Correo y consentimiento aceptado. Separada de los datos de investigación; no se exporta | Ética y protección de datos |
-| codigos_inscripcion | Código por paralelo, con su grupo, vencimiento y estado | Control de quién participa |
+| cursos | Materia y gestión, si está archivado y si se muestran nombres al revisar | Reutilización del sistema |
+| curso_docentes | Qué docentes dictan cada curso y si dictan todos sus paralelos | Varios docentes |
+| grupo_docentes | Qué paralelos dicta un docente que no dicta todos los del curso | Varios docentes |
+| grupos | Paralelo de un curso. Su tipo (experimental o control) es la condición del estudio | Diseño cuasi-experimental |
+| usuarios | Código anónimo, clave protegida, rol, si es administrador y si está activa. Sin datos personales | Todos los análisis por estudiante |
+| matriculas | En qué paralelo está cada estudiante y si fue retirado | Estudiantes en varios cursos |
+| identidades | Nombres, apellidos, apodo, correo y consentimiento. Separada de los datos de investigación; no se exporta | Ética y protección de datos |
+| codigos_inscripcion | Código por paralelo, con vencimiento y estado | Control de quién participa |
 | sesiones | Huella de la ficha de acceso y vencimiento | Seguridad |
 | practicas | Enunciado, descripción de entrada y salida, límites y publicación | |
 | casos_prueba | Entrada, salida esperada y si es oculto | 1.1.2 |
@@ -51,7 +61,7 @@ Archivos: `modelo-er.png` (imagen), `modelo-er.svg` (vectorial, para Word) y
 
 ## Restricciones
 
-- **Únicos:** `grupos.nombre`, `usuarios.codigo`, `identidades.correo`,
+- **Únicos:** `cursos(nombre, gestion)`, `grupos(curso_id, nombre)`, `matriculas(usuario_id, grupo_id)`, `usuarios.codigo`, `identidades.correo`,
   `identidades.usuario_id`, `codigos_inscripcion.codigo`,
   `analisis.evaluacion_id` y `retroalimentaciones.evaluacion_id`.
 - **Único compuesto:** `entregas(usuario_id, practica_id, intento)`, que impide

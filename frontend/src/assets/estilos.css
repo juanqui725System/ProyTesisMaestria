@@ -156,6 +156,15 @@ fieldset { border: 1px solid var(--borde); border-radius: 6px; margin: 0 0 1rem;
 input:disabled, select:disabled, textarea:disabled { background: var(--fondo); }
 
 .codigo { max-height: 32rem; }
+.curso select { max-width: 16rem; }
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sin-curso { max-width: 40rem; }
 .clave-codigo { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.05em; }
 .correo { overflow-wrap: anywhere; }
 

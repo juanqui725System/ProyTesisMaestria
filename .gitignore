@@ -8,3 +8,4 @@ backend/resultados/
 *.pdf
 backend/.env
 frontend/*.tsbuildinfo
+respaldos/

@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import SinCurso from "../../components/docente/SinCurso.vue";
 import { listarEntregas } from "../../services/entregas";
 import { listarPracticas } from "../../services/practicas";
-import { listarGrupos, listarUsuarios } from "../../services/usuarios";
+import { listarEstudiantes, listarGrupos } from "../../services/usuarios";
+import { cursos } from "../../store/curso";
 import type {
   EstadoEntrega,
   EstadoRetro,
+  Estudiante,
   Grupo,
   ResumenEntrega,
   ResumenPractica,
-  Usuario,
 } from "../../types";
 import { ESTADOS, ESTADOS_RETRO, fecha } from "../../utils/textos";
 
@@ -31,7 +33,7 @@ const filtros = reactive({
 
 const practicas = ref<ResumenPractica[]>([]);
 const grupos = ref<Grupo[]>([]);
-const estudiantes = ref<Usuario[]>([]);
+const estudiantes = ref<Estudiante[]>([]);
 const entregas = ref<ResumenEntrega[]>([]);
 const hayMas = ref(false);
 const cargando = ref(true);
@@ -45,6 +47,7 @@ async function cargar(mas = false) {
   try {
     const pagina = await listarEntregas({
       ...filtros,
+      curso_id: cursos.actual ?? undefined,
       limite: PAGINA,
       desde: mas ? entregas.value.length : 0,
     });
@@ -73,15 +76,13 @@ watch(filtros, () => {
 
 onMounted(async () => {
   cargar();
+  if (cursos.actual === null) return;
   try {
-    const [p, g, u] = await Promise.all([
-      listarPracticas(),
-      listarGrupos(),
-      listarUsuarios(),
+    [practicas.value, grupos.value, estudiantes.value] = await Promise.all([
+      listarPracticas(cursos.actual),
+      listarGrupos(cursos.actual),
+      listarEstudiantes(cursos.actual),
     ]);
-    practicas.value = p;
-    grupos.value = g;
-    estudiantes.value = u.filter((usuario) => usuario.rol === "estudiante");
   } catch (e) {
     error.value = (e as Error).message;
   }
@@ -90,6 +91,7 @@ onMounted(async () => {
 
 <template>
   <div>
+    <SinCurso />
     <div class="titulo">
       <h1>Entregas</h1>
       <button class="secundario" :disabled="cargando" @click="cargar()">
@@ -176,7 +178,10 @@ onMounted(async () => {
         </thead>
         <tbody>
           <tr v-for="e in entregas" :key="e.id">
-            <td>{{ e.estudiante }}</td>
+            <td>
+              {{ e.estudiante }}
+              <span v-if="e.nombre" class="nota">{{ e.nombre }}</span>
+            </td>
             <td>{{ e.practica }}</td>
             <td>{{ e.intento }}</td>
             <td>{{ ESTADOS[e.estado] }}</td>

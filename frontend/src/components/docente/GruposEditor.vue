@@ -7,7 +7,7 @@ import {
 } from "../../services/usuarios";
 import type { Grupo, TipoGrupo } from "../../types";
 
-const props = defineProps<{ grupos: Grupo[] }>();
+const props = defineProps<{ cursoId: number; grupos: Grupo[] }>();
 const emit = defineEmits<{ cambio: [] }>();
 
 const nuevo = reactive({ nombre: "", tipo: "experimental" as TipoGrupo });
@@ -41,19 +41,23 @@ async function intentar(accion: () => Promise<unknown>, exito: string) {
 
 const crear = () =>
   intentar(async () => {
-    await crearGrupo({ ...nuevo, nombre: nuevo.nombre.trim() });
+    await crearGrupo({
+      curso_id: props.cursoId,
+      ...nuevo,
+      nombre: nuevo.nombre.trim(),
+    });
     nuevo.nombre = "";
-  }, "Grupo creado.");
+  }, "Paralelo creado.");
 
 const guardar = (g: Grupo) =>
   intentar(
     () => editarGrupo(g.id, { ...copia[g.id], nombre: copia[g.id].nombre.trim() }),
-    "Grupo actualizado."
+    "Paralelo actualizado."
   );
 
 function eliminar(g: Grupo) {
-  if (!confirm(`¿Eliminar el grupo "${g.nombre}"?`)) return;
-  intentar(() => eliminarGrupo(g.id), "Grupo eliminado.");
+  if (!confirm(`¿Eliminar el paralelo "${g.nombre}"?`)) return;
+  intentar(() => eliminarGrupo(g.id), "Paralelo eliminado.");
 }
 
 const vacio = (g: Grupo) => !g.estudiantes && !g.codigos;
@@ -61,16 +65,16 @@ const vacio = (g: Grupo) => !g.estudiantes && !g.codigos;
 
 <template>
   <section class="tarjeta">
-    <h2>Grupos</h2>
+    <h2>Paralelos</h2>
     <p class="nota">
-      El tipo decide si los estudiantes reciben retroalimentación de la IA: el
-      grupo de control no la recibe. Una vez que hay entregas, el tipo ya no
-      puede cambiar; el nombre sí.
+      El tipo es la condición del estudio y decide si los estudiantes reciben
+      retroalimentación de la IA: el de control no la recibe. Una vez que hay
+      entregas, el tipo ya no puede cambiar; el nombre sí.
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="aviso" class="exito" role="status">{{ aviso }}</p>
 
-    <p v-if="!grupos.length" class="nota">Todavía no hay grupos.</p>
+    <p v-if="!grupos.length" class="nota">Todavía no hay paralelos.</p>
     <div v-else class="tabla">
       <table>
         <thead>
@@ -89,7 +93,7 @@ const vacio = (g: Grupo) => !g.estudiantes && !g.codigos;
                 v-model="copia[g.id].nombre"
                 required
                 maxlength="80"
-                :aria-label="`Nombre del grupo ${g.nombre}`"
+                :aria-label="`Nombre del paralelo ${g.nombre}`"
               />
             </td>
             <td>
@@ -101,7 +105,7 @@ const vacio = (g: Grupo) => !g.estudiantes && !g.codigos;
                     ? 'Ya hay entregas: el tipo no se puede cambiar.'
                     : undefined
                 "
-                :aria-label="`Tipo del grupo ${g.nombre}`"
+                :aria-label="`Tipo del paralelo ${g.nombre}`"
               >
                 <option value="experimental">experimental</option>
                 <option value="control">control</option>
@@ -137,8 +141,8 @@ const vacio = (g: Grupo) => !g.estudiantes && !g.codigos;
 
     <form class="fila" @submit.prevent="crear">
       <label>
-        Nuevo grupo
-        <input v-model="nuevo.nombre" required maxlength="80" />
+        Nuevo paralelo
+        <input v-model="nuevo.nombre" required maxlength="80" placeholder="A" />
       </label>
       <label>
         Tipo
@@ -147,7 +151,7 @@ const vacio = (g: Grupo) => !g.estudiantes && !g.codigos;
           <option value="control">control</option>
         </select>
       </label>
-      <button class="secundario">Crear grupo</button>
+      <button class="secundario">Crear paralelo</button>
     </form>
   </section>
 </template>

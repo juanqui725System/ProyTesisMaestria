@@ -2,10 +2,12 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import ErroresFrecuentes from "../../components/docente/ErroresFrecuentes.vue";
+import SinCurso from "../../components/docente/SinCurso.vue";
 import Indicador from "../../components/docente/Indicador.vue";
 import { obtenerPanel } from "../../services/panel";
 import { listarPracticas } from "../../services/practicas";
 import { listarGrupos } from "../../services/usuarios";
+import { cursos } from "../../store/curso";
 import type { FiltrosPanel, Grupo, Panel, ResumenPractica } from "../../types";
 import { ESTADOS, REGLAS, VEREDICTOS, fecha } from "../../utils/textos";
 
@@ -43,8 +45,12 @@ async function cargar() {
   const turno = ++consulta;
   cargando.value = true;
   error.value = "";
+  if (cursos.actual === null) {
+    cargando.value = false;
+    return;
+  }
   try {
-    const datos = await obtenerPanel(filtros);
+    const datos = await obtenerPanel({ ...filtros, curso_id: cursos.actual });
     if (turno === consulta) panel.value = datos;
   } catch (e) {
     if (turno !== consulta) return;
@@ -59,10 +65,11 @@ watch(filtros, cargar);
 
 onMounted(async () => {
   cargar();
+  if (cursos.actual === null) return;
   try {
     [practicas.value, grupos.value] = await Promise.all([
-      listarPracticas(),
-      listarGrupos(),
+      listarPracticas(cursos.actual),
+      listarGrupos(cursos.actual),
     ]);
   } catch (e) {
     error.value = (e as Error).message;
@@ -72,6 +79,7 @@ onMounted(async () => {
 
 <template>
   <div>
+    <SinCurso />
     <div class="titulo">
       <h1>Panel</h1>
       <button class="secundario" :disabled="cargando" @click="cargar">
@@ -168,7 +176,10 @@ onMounted(async () => {
             </thead>
             <tbody>
               <tr v-for="p in panel.pendientes" :key="p.entrega">
-                <td>{{ p.estudiante }}</td>
+                <td>
+                  {{ p.estudiante }}
+                  <span v-if="p.nombre" class="nota">{{ p.nombre }}</span>
+                </td>
                 <td>{{ p.practica }}</td>
                 <td>{{ p.intento }}</td>
                 <td>{{ fecha(p.enviada) }}</td>

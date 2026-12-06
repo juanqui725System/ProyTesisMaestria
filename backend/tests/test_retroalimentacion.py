@@ -180,11 +180,14 @@ class PruebasRevision(unittest.TestCase):
     def test_grupo_de_control_no_recibe_ia(self):
         grupo = self.cliente.post(
             "/grupos", headers=self.docente,
-            json={"nombre": "C", "tipo": "control"}).json()["id"]
-        usuarios = self.cliente.get("/usuarios", headers=self.docente).json()
-        numero = next(u["id"] for u in usuarios if u["codigo"] == "est-001")
-        self.cliente.patch(f"/usuarios/{numero}", headers=self.docente,
-                           json={"grupo_id": grupo}).raise_for_status()
+            json={"curso_id": self.curso, "nombre": "C",
+                  "tipo": "control"}).json()["id"]
+        lista = self.cliente.get(
+            f"/estudiantes?curso_id={self.curso}", headers=self.docente).json()
+        numero = next(u["id"] for u in lista if u["codigo"] == "est-001")
+        self.cliente.put(
+            f"/cursos/{self.curso}/estudiantes/{numero}", headers=self.docente,
+            json={"grupo_id": grupo}).raise_for_status()
         entrega = self.evaluar()
         self.assertIsNone(self.ver(entrega, self.docente))
         pedido = self.cliente.post(

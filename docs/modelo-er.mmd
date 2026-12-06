@@ -1,8 +1,15 @@
 erDiagram
-    grupos ||--o{ usuarios : "agrupa"
+    cursos ||--o{ curso_docentes : "lo dictan"
+    usuarios ||--o{ curso_docentes : "dicta"
+    grupos ||--o{ grupo_docentes : "lo dicta"
+    usuarios ||--o{ grupo_docentes : "dicta"
+    cursos ||--o{ grupos : "tiene paralelos"
+    cursos ||--o{ practicas : "tiene"
+    usuarios ||--o{ matriculas : "se inscribe"
+    grupos ||--o{ matriculas : "reune"
+    codigos_inscripcion |o--o{ matriculas : "inscribe"
     grupos ||--o{ codigos_inscripcion : "tiene"
     usuarios ||--o| identidades : "se identifica con"
-    codigos_inscripcion |o--o{ identidades : "inscribe"
     usuarios ||--o{ sesiones : "abre"
     usuarios ||--o{ entregas : "envia"
     usuarios |o--o{ retroalimentaciones : "revisa"
@@ -16,17 +23,43 @@ erDiagram
     evaluaciones ||--o| retroalimentaciones : "recibe"
     retroalimentaciones ||--o{ observaciones : "contiene"
 
+    cursos {
+        int id PK
+        string nombre UK "con gestion"
+        string gestion UK
+        bool activo
+        bool mostrar_nombres
+        datetime creado
+    }
+    curso_docentes {
+        int curso_id PK, FK
+        int usuario_id PK, FK
+        bool todos_los_paralelos "false si dicta solo algunos"
+    }
+    grupo_docentes {
+        int grupo_id PK, FK
+        int usuario_id PK, FK
+    }
     grupos {
         int id PK
-        string nombre UK
+        int curso_id FK
+        string nombre UK "dentro del curso"
         string tipo "experimental o control"
+    }
+    matriculas {
+        int id PK
+        int usuario_id FK
+        int grupo_id FK
+        int codigo_inscripcion_id FK
+        bool activa
+        datetime creada
     }
     usuarios {
         int id PK
         string codigo UK "codigo anonimo"
         string clave "scrypt"
         string rol "estudiante o docente"
-        int grupo_id FK
+        bool administrador
         bool activo "false si esta bloqueada"
         datetime creado
     }
@@ -42,6 +75,9 @@ erDiagram
         int id PK
         int usuario_id FK "UK"
         string correo UK
+        string nombres
+        string apellidos
+        string apodo
         int codigo_inscripcion_id FK
         string consentimiento_version
         datetime consentimiento_fecha
@@ -54,6 +90,7 @@ erDiagram
     }
     practicas {
         int id PK
+        int curso_id FK
         string titulo
         text enunciado
         text formato_entrada

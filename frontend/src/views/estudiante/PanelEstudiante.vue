@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
+import { unirseAOtroCurso } from "../../services/acceso";
 import { obtenerMiPanel } from "../../services/panel";
 import type { MiPanel, ReferenciaEntrega } from "../../types";
 import { ESTADOS, REGLAS, VEREDICTOS, fecha } from "../../utils/textos";
 
 const panel = ref<MiPanel | null>(null);
 const error = ref("");
+const aviso = ref("");
+const codigoCurso = ref("");
+const uniendo = ref(false);
 
 const ESTADOS_PRACTICA = {
   sin_enviar: "Sin enviar",
@@ -31,22 +35,37 @@ const hayErrores = computed(
 const enlace = (r: ReferenciaEntrega) =>
   `/practicas/${r.practica_id}?entrega=${r.entrega}`;
 
-onMounted(async () => {
+async function cargar() {
+  panel.value = await obtenerMiPanel();
+}
+
+async function unirse() {
+  error.value = "";
+  aviso.value = "";
+  uniendo.value = true;
   try {
-    panel.value = await obtenerMiPanel();
+    const curso = await unirseAOtroCurso(codigoCurso.value.trim());
+    aviso.value = `Te uniste a ${curso.curso} (${curso.gestion}), paralelo ${curso.paralelo}.`;
+    codigoCurso.value = "";
+    await cargar();
   } catch (e) {
     error.value = (e as Error).message;
+  } finally {
+    uniendo.value = false;
   }
-});
+}
+
+onMounted(() => cargar().catch((e: Error) => (error.value = e.message)));
 </script>
 
 <template>
   <div>
     <h1>Inicio</h1>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-else-if="!panel">Cargando…</p>
+    <p v-if="aviso" class="exito" role="status">{{ aviso }}</p>
+    <p v-if="!panel && !error">Cargando…</p>
 
-    <template v-else>
+    <template v-if="panel">
       <p class="total">
         Resolviste {{ panel.resueltas }} de {{ panel.publicadas }} prácticas
       </p>
@@ -78,6 +97,7 @@ onMounted(async () => {
         <ul v-else class="lista-simple">
           <li v-for="p in pendientes" :key="p.id">
             <RouterLink :to="`/practicas/${p.id}`">{{ p.titulo }}</RouterLink>
+            <span class="nota">{{ p.curso }}</span>
             <span class="nota">
               {{ ESTADOS_PRACTICA[p.estado] }}
               <template v-if="p.intentos">
@@ -138,6 +158,30 @@ onMounted(async () => {
       </div>
 
       <RouterLink to="/practicas">Ver todas las prácticas</RouterLink>
+
+      <form class="tarjeta" @submit.prevent="unirse">
+        <h2>Unirme a otro curso</h2>
+        <p class="nota">
+          Si tu docente te dio un código de inscripción de otro curso, escríbelo
+          aquí. No necesitas crear otra cuenta.
+        </p>
+        <div class="fila">
+          <label>
+            Código de inscripción
+            <input
+              v-model="codigoCurso"
+              required
+              maxlength="30"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+            />
+          </label>
+          <button :disabled="uniendo">
+            {{ uniendo ? "Uniéndome…" : "Unirme" }}
+          </button>
+        </div>
+      </form>
     </template>
   </div>
 </template>

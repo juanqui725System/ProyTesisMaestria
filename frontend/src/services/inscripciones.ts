@@ -1,7 +1,8 @@
 import type { Inscripcion } from '../types'
 import { pedir } from './http'
 
-export const listarInscripciones = () => pedir<Inscripcion[]>('/inscripciones')
+export const listarInscripciones = (curso_id: number) =>
+  pedir<Inscripcion[]>(`/inscripciones?curso_id=${curso_id}`)
 
 export const crearInscripcion = (grupo_id: number, vence: string | null) =>
   pedir<Inscripcion>('/inscripciones', { grupo_id, vence })

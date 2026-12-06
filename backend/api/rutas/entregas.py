@@ -9,7 +9,10 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from .. import esquemas
 from ..base_datos import obtener_bd
 from ..analisis_estatico import MEDIDAS
-from ..modelos import Entrega, Evaluacion, Retroalimentacion, Usuario
+from ..modelos import (
+    Entrega, Evaluacion, Matricula, Practica, Retroalimentacion, Usuario,
+)
+from ..permisos import alcance_del_docente, condicion_entregas
 from ..seguridad import solo_docente, usuario_actual
 from .comun import guardar
 from .practicas import buscar_practica
@@ -24,6 +27,14 @@ EstadoRetro = Literal[
 ]
 
 
+def nombre_visible(entrega):
+    """El nombre real solo se muestra si el curso lo permite."""
+    identidad = entrega.usuario.identidad
+    if not entrega.practica.curso.mostrar_nombres or not identidad:
+        return None
+    return f"{identidad.nombres} {identidad.apellidos}".strip() or None
+
+
 def resumen_entrega(entrega, usuario):
     datos = {
         "id": entrega.id, "practica_id": entrega.practica_id,
@@ -35,6 +46,7 @@ def resumen_entrega(entrega, usuario):
         ultima = entrega.evaluaciones[-1] if entrega.evaluaciones else None
         datos.update(
             estudiante=entrega.usuario.codigo,
+            nombre=nombre_visible(entrega),
             practica=entrega.practica.titulo,
             casos_superados=ultima.casos_superados if ultima else None,
             casos_totales=ultima.casos_totales if ultima else None,
@@ -127,12 +139,27 @@ def ver_evaluacion(evaluacion, usuario):
     return datos
 
 
+def puede_ver(bd, usuario, entrega):
+    """El estudiante, sus propias entregas; el docente, las de sus cursos."""
+    if usuario.rol == "docente":
+        alcance = alcance_del_docente(bd, usuario)
+        curso_id = entrega.practica.curso_id
+        if curso_id not in alcance:
+            return False
+        permitidos = alcance[curso_id]
+        return permitidos is None or any(
+            m.grupo_id in permitidos for m in entrega.usuario.matriculas)
+    return entrega.usuario_id == usuario.id
+
+
 @router.post("", status_code=202)
 def enviar(
     datos: esquemas.EntregaNueva,
     usuario: Usuario = Depends(usuario_actual),
     bd: Session = Depends(obtener_bd),
 ):
+    if usuario.rol != "estudiante":
+        raise HTTPException(403, "Solo los estudiantes envían entregas.")
     practica = buscar_practica(bd, datos.practica_id, usuario)
     anteriores = bd.scalar(
         select(func.coalesce(func.max(Entrega.intento), 0)).where(
@@ -149,6 +176,7 @@ def enviar(
 
 @router.get("")
 def listar_entregas(
+    curso_id: int | None = None,
     practica_id: int | None = None,
     usuario_id: int | None = None,
     grupo_id: int | None = None,
@@ -161,8 +189,12 @@ def listar_entregas(
 ):
     consulta = select(Entrega).order_by(Entrega.id.desc()).offset(desde)
     if usuario.rol == "docente":
-        consulta = consulta.options(
-            joinedload(Entrega.usuario), joinedload(Entrega.practica),
+        cursos = {curso_id} if curso_id is not None else None
+        consulta = consulta.where(
+            condicion_entregas(alcance_del_docente(bd, usuario), cursos)
+        ).options(
+            joinedload(Entrega.usuario).joinedload(Usuario.identidad),
+            joinedload(Entrega.practica).joinedload(Practica.curso),
             selectinload(Entrega.evaluaciones).selectinload(Evaluacion.analisis),
             selectinload(Entrega.evaluaciones)
             .selectinload(Evaluacion.retroalimentacion),
@@ -180,9 +212,8 @@ def listar_entregas(
     if usuario_id is not None:
         consulta = consulta.where(Entrega.usuario_id == usuario_id)
     if grupo_id is not None:
-        consulta = consulta.where(
-            Entrega.usuario.has(Usuario.grupo_id == grupo_id)
-        )
+        consulta = consulta.where(Entrega.usuario.has(
+            Usuario.matriculas.any(Matricula.grupo_id == grupo_id)))
     if estado is not None:
         consulta = consulta.where(Entrega.estado == estado)
     if limite is not None:
@@ -197,9 +228,7 @@ def obtener_entrega(
     bd: Session = Depends(obtener_bd),
 ):
     entrega = bd.get(Entrega, entrega_id)
-    if not entrega or (
-        usuario.rol != "docente" and entrega.usuario_id != usuario.id
-    ):
+    if not entrega or not puede_ver(bd, usuario, entrega):
         raise HTTPException(404, "La entrega no existe.")
     ultima = entrega.evaluaciones[-1] if entrega.evaluaciones else None
     return {
@@ -209,12 +238,15 @@ def obtener_entrega(
     }
 
 
-@router.post("/{entrega_id}/reevaluar", status_code=202,
-             dependencies=[Depends(solo_docente)])
-def reevaluar(entrega_id: int, bd: Session = Depends(obtener_bd)):
+@router.post("/{entrega_id}/reevaluar", status_code=202)
+def reevaluar(
+    entrega_id: int,
+    docente: Usuario = Depends(solo_docente),
+    bd: Session = Depends(obtener_bd),
+):
     """Solo para fallos del sistema. La evaluación fallida queda registrada."""
     entrega = bd.get(Entrega, entrega_id)
-    if not entrega:
+    if not entrega or not puede_ver(bd, docente, entrega):
         raise HTTPException(404, "La entrega no existe.")
     if entrega.estado != "error_sistema":
         raise HTTPException(

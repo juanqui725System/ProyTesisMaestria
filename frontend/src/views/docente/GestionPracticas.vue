@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
+import SinCurso from "../../components/docente/SinCurso.vue";
 import { eliminarPractica, listarPracticas } from "../../services/practicas";
+import { cursos } from "../../store/curso";
 import type { ResumenPractica } from "../../types";
 import { LENGUAJES } from "../../utils/textos";
 
@@ -9,7 +11,8 @@ const practicas = ref<ResumenPractica[] | null>(null);
 const error = ref("");
 
 async function cargar() {
-  practicas.value = await listarPracticas();
+  if (cursos.actual === null) return;
+  practicas.value = await listarPracticas(cursos.actual);
 }
 
 async function eliminar(practica: ResumenPractica) {
@@ -34,14 +37,18 @@ onMounted(async () => {
 
 <template>
   <div>
+    <SinCurso />
     <div class="titulo">
       <h1>Prácticas</h1>
-      <RouterLink to="/docente/practicas/nueva" class="boton"
+      <RouterLink
+        v-if="cursos.actual !== null"
+        to="/docente/practicas/nueva"
+        class="boton"
         >Nueva práctica</RouterLink
       >
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="!practicas && !error">Cargando…</p>
+    <p v-if="!practicas && !error && cursos.actual !== null">Cargando…</p>
     <p v-else-if="practicas && !practicas.length">
       Todavía no creaste prácticas.
     </p>

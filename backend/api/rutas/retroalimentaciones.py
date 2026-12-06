@@ -6,19 +6,26 @@ from sqlalchemy.orm import Session
 
 from .. import esquemas, retro
 from ..base_datos import obtener_bd
-from ..modelos import Entrega, Observacion, Retroalimentacion, Usuario, ahora
+from ..modelos import (
+    Entrega, Evaluacion, Observacion, Retroalimentacion, Usuario, ahora,
+)
 from ..seguridad import solo_docente
 from .comun import guardar
+from .entregas import puede_ver
 
 router = APIRouter(tags=["retroalimentacion"])
 
 
-@router.post("/entregas/{entrega_id}/retroalimentacion", status_code=202,
-             dependencies=[Depends(solo_docente)])
-def pedir(entrega_id: int, bd: Session = Depends(obtener_bd)):
+@router.post("/entregas/{entrega_id}/retroalimentacion", status_code=202)
+def pedir(
+    entrega_id: int,
+    docente: Usuario = Depends(solo_docente),
+    bd: Session = Depends(obtener_bd),
+):
     """Para una entrega sin retroalimentación o cuya generación falló."""
     entrega = bd.get(Entrega, entrega_id)
-    if not entrega or not entrega.evaluaciones:
+    if (not entrega or not entrega.evaluaciones
+            or not puede_ver(bd, docente, entrega)):
         raise HTTPException(404, "La entrega no existe o no está evaluada.")
     evaluacion = entrega.evaluaciones[-1]
     if not retro.corresponde(bd, entrega, evaluacion):
@@ -50,7 +57,9 @@ def revisar(
         .where(Retroalimentacion.id == retro_id)
         .with_for_update()
     )
-    if not actual:
+    evaluacion = bd.get(Evaluacion, actual.evaluacion_id) if actual else None
+    entrega = bd.get(Entrega, evaluacion.entrega_id) if evaluacion else None
+    if not entrega or not puede_ver(bd, docente, entrega):
         raise HTTPException(404, "La retroalimentación no existe.")
     if actual.estado not in ("borrador", "fallo"):
         raise HTTPException(

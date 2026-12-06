@@ -10,8 +10,9 @@ from ia.contexto import VERSION
 
 from .analisis_estatico import limpiar
 from .modelos import (
-    Entrega, Evaluacion, Grupo, Observacion, Retroalimentacion, Usuario, ahora,
+    Entrega, Evaluacion, Observacion, Retroalimentacion, Usuario, ahora,
 )
+from .permisos import grupo_en_el_curso
 
 
 def corresponde(bd, entrega, evaluacion):
@@ -21,7 +22,8 @@ def corresponde(bd, entrega, evaluacion):
     usuario = bd.get(Usuario, entrega.usuario_id)
     if usuario.rol != "estudiante":
         return False
-    grupo = bd.get(Grupo, usuario.grupo_id) if usuario.grupo_id else None
+    # La condición es la del paralelo del estudiante en el curso de la práctica.
+    grupo = grupo_en_el_curso(bd, usuario.id, entrega.practica.curso_id)
     return grupo is None or grupo.tipo != "control"
 
 

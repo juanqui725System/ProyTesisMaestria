@@ -7,6 +7,9 @@ import type { Consentimiento } from "../types";
 
 const router = useRouter();
 const correo = ref("");
+const nombres = ref("");
+const apellidos = ref("");
+const apodo = ref("");
 const clave = ref("");
 const verClave = ref(false);
 // El docente puede compartir un enlace con el código ya escrito.
@@ -32,6 +35,9 @@ async function enviar() {
   try {
     await registrarse({
       correo: correo.value.trim(),
+      nombres: nombres.value.trim(),
+      apellidos: apellidos.value.trim(),
+      apodo: apodo.value.trim(),
       clave: clave.value,
       codigo_inscripcion: codigo.value.trim(),
       consentimiento: acepta.value,
@@ -50,6 +56,29 @@ async function enviar() {
   <div>
     <form class="tarjeta ingreso registro" @submit.prevent="enviar">
       <h1>Crear cuenta</h1>
+      <label>
+        Nombres
+        <input
+          v-model="nombres"
+          required
+          maxlength="120"
+          autocomplete="given-name"
+        />
+      </label>
+      <label>
+        Apellidos
+        <input
+          v-model="apellidos"
+          required
+          maxlength="120"
+          autocomplete="family-name"
+        />
+      </label>
+      <label>
+        Apodo (opcional)
+        <input v-model="apodo" maxlength="40" autocomplete="nickname" />
+        <span class="nota">Es el nombre que verás en tu pantalla.</span>
+      </label>
       <label>
         Correo electrónico
         <input

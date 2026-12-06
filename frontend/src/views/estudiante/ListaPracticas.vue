@@ -26,7 +26,10 @@ onMounted(async () => {
     <ul v-else class="lista">
       <li v-for="practica in practicas" :key="practica.id">
         <RouterLink :to="`/practicas/${practica.id}`" class="tarjeta">
-          <strong>{{ practica.titulo }}</strong>
+          <span>
+            <strong>{{ practica.titulo }}</strong>
+            <span v-if="practica.curso" class="nota"> · {{ practica.curso }}</span>
+          </span>
           <span class="etiqueta">{{
             LENGUAJES[practica.lenguaje] ?? practica.lenguaje
           }}</span>

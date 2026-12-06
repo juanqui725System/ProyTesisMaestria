@@ -7,6 +7,11 @@ export interface Sesion {
   /** Código anónimo. Con el correo, el estudiante ingresa; el código es el de la investigación. */
   codigo: string
   correo?: string | null
+  /** Nombre y apellidos, para quien tiene datos personales. */
+  nombre?: string | null
+  /** Nombre que el estudiante eligió para verse. */
+  apodo?: string | null
+  administrador?: boolean
   rol: Rol
 }
 
@@ -17,6 +22,9 @@ export interface Consentimiento {
 
 export interface DatosRegistro {
   correo: string
+  nombres: string
+  apellidos: string
+  apodo: string
   clave: string
   codigo_inscripcion: string
   consentimiento: boolean
@@ -37,6 +45,8 @@ export interface Inscripcion {
 
 export interface ResumenPractica {
   id: number
+  curso_id?: number
+  curso?: string
   titulo: string
   lenguaje: string
   publicada: boolean
@@ -63,6 +73,7 @@ export interface Practica extends ResumenPractica {
 
 /** Lo que se envía al crear o editar una práctica. */
 export interface DatosPractica {
+  curso_id: number
   titulo: string
   enunciado: string
   formato_entrada: string
@@ -95,6 +106,8 @@ export interface ResumenEntrega {
   casos_totales?: number | null
   alertas?: number | null
   retroalimentacion?: EstadoRetro | null
+  /** Solo si el curso permite mostrar nombres. */
+  nombre?: string | null
 }
 
 export type EstadoRetro =
@@ -203,6 +216,7 @@ export interface Entrega extends ResumenEntrega {
 }
 
 export interface FiltrosEntregas {
+  curso_id?: number
   practica_id?: number
   usuario_id?: number
   grupo_id?: number
@@ -219,6 +233,7 @@ export interface ErrorFrecuente {
 }
 
 export interface FiltrosPanel {
+  curso_id?: number
   practica_id?: number
   grupo_id?: number
   desde?: string
@@ -256,6 +271,7 @@ export interface Panel {
   pendientes: {
     entrega: number
     estudiante: string
+    nombre?: string | null
     practica: string
     intento: number
     enviada: string
@@ -276,6 +292,7 @@ export interface MiPanel {
   practicas: {
     id: number
     titulo: string
+    curso: string
     estado: 'sin_enviar' | 'en_curso' | 'resuelta'
     intentos: number
     /** Máximo de casos superados; nulo si ningún intento compiló. */
@@ -302,6 +319,7 @@ export type TipoGrupo = 'experimental' | 'control'
 
 export interface Grupo {
   id: number
+  curso_id?: number
   nombre: string
   tipo: TipoGrupo
   /** Solo en el listado del docente. */
@@ -311,12 +329,45 @@ export interface Grupo {
   con_entregas?: boolean
 }
 
-export interface Usuario {
+/** Un estudiante inscrito en un curso, con su paralelo en él. */
+export interface Estudiante {
   id: number
   codigo: string
-  rol: Rol
-  grupo_id: number | null
-  activo: boolean
-  /** Nulo en las cuentas creadas por el docente. */
+  /** Nulos en las cuentas que creó el docente. */
   correo: string | null
+  nombres: string
+  apellidos: string
+  apodo: string
+  grupo_id: number
+  /** Falso si el docente lo retiró del paralelo. */
+  matricula_activa: boolean
+}
+
+export interface DocenteCurso {
+  id: number
+  codigo: string
+  correo: string | null
+  nombre: string
+  /** Paralelos que dicta; null si dicta todos los del curso. */
+  grupos?: number[] | null
+}
+
+export interface Curso {
+  id: number
+  nombre: string
+  gestion: string
+  activo: boolean
+  mostrar_nombres: boolean
+  docentes: DocenteCurso[]
+  paralelos: number
+  lista_paralelos: { id: number; nombre: string }[]
+  estudiantes: number
+  practicas: number
+}
+
+/** Una cuenta de docente, para el administrador. */
+export interface CuentaDocente extends DocenteCurso {
+  activo: boolean
+  administrador: boolean
+  cursos: number
 }

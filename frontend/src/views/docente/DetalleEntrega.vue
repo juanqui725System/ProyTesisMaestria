@@ -67,7 +67,8 @@ onUnmounted(() => {
     <template v-if="entrega">
       <h1>{{ entrega.practica }}</h1>
       <p>
-        Estudiante <strong>{{ entrega.estudiante }}</strong> · intento
+        Estudiante <strong>{{ entrega.estudiante }}</strong>
+        <template v-if="entrega.nombre"> ({{ entrega.nombre }})</template> · intento
         {{ entrega.intento }} ·
         {{ fecha(entrega.enviada) }}
       </p>

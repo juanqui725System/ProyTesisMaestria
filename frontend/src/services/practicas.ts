@@ -1,7 +1,11 @@
 import type { DatosPractica, Practica, ResumenPractica } from '../types'
 import { pedir } from './http'
 
-export const listarPracticas = () => pedir<ResumenPractica[]>('/practicas')
+/** Las del curso indicado; sin curso, las de todos los del usuario. */
+export const listarPracticas = (curso_id?: number) =>
+  pedir<ResumenPractica[]>(
+    curso_id === undefined ? '/practicas' : `/practicas?curso_id=${curso_id}`,
+  )
 
 export const obtenerPractica = (id: number) => pedir<Practica>(`/practicas/${id}`)
 

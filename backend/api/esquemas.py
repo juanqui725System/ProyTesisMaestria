@@ -35,12 +35,35 @@ def _correo(valor):
     return valor
 
 
+def _normalizar(valor):
+    return " ".join(valor.split())
+
+
+def _no_vacio(valor):
+    valor = _normalizar(valor)
+    if not valor:
+        raise ValueError("No puede estar vacío.")
+    return valor
+
+
+# Sin espacios de más. El obligatorio, además, no puede quedar en blanco.
+Nombre = Annotated[Texto, AfterValidator(_normalizar)]
+NombreObligatorio = Annotated[Texto, AfterValidator(_no_vacio)]
+
+
 class Registro(BaseModel):
     correo: Annotated[Texto, AfterValidator(_correo)] = Field(max_length=120)
+    nombres: NombreObligatorio = Field(min_length=1, max_length=120)
+    apellidos: NombreObligatorio = Field(min_length=1, max_length=120)
+    apodo: Nombre = Field("", max_length=40)
     clave: str = Field(min_length=8, max_length=100)
     codigo_inscripcion: Texto = Field(min_length=1, max_length=30)
     consentimiento: bool
     version_consentimiento: str = Field(max_length=20)
+
+
+class Unirse(BaseModel):
+    codigo_inscripcion: Texto = Field(min_length=1, max_length=30)
 
 
 class InscripcionNueva(BaseModel):
@@ -53,7 +76,44 @@ class InscripcionCambio(BaseModel):
     vence: date | None = None  # nulo y presente: quita la fecha de vencimiento
 
 
+class CursoNuevo(BaseModel):
+    nombre: NombreObligatorio = Field(min_length=1, max_length=120)
+    gestion: NombreObligatorio = Field(min_length=1, max_length=20)  # por ejemplo 1/2027
+
+
+class CursoCambio(BaseModel):
+    nombre: NombreObligatorio | None = Field(None, min_length=1, max_length=120)
+    gestion: NombreObligatorio | None = Field(None, min_length=1, max_length=20)
+    activo: bool | None = None
+    mostrar_nombres: bool | None = None
+
+
+class MiembroCurso(BaseModel):
+    usuario: Texto = Field(min_length=1, max_length=120)  # correo o código
+    # Paralelos que dicta; None si dicta todos los del curso.
+    grupos: list[int] | None = Field(default=None, max_length=100)
+
+
+class AlcanceDocente(BaseModel):
+    grupos: list[int] | None = Field(default=None, max_length=100)
+
+
+class DocenteNuevo(BaseModel):
+    correo: Annotated[Texto, AfterValidator(_correo)] = Field(max_length=120)
+    nombres: NombreObligatorio = Field(min_length=1, max_length=120)
+    apellidos: NombreObligatorio = Field(min_length=1, max_length=120)
+    clave: str = Field(min_length=8, max_length=100)
+    administrador: bool = False
+
+
+class DocenteCambio(BaseModel):
+    clave: str | None = Field(None, min_length=8, max_length=100)
+    activo: bool | None = None
+    administrador: bool | None = None
+
+
 class GrupoNuevo(BaseModel):
+    curso_id: int
     nombre: Texto = Field(min_length=1, max_length=80)
     tipo: Literal["experimental", "control"]
 
@@ -63,21 +123,27 @@ class GrupoCambio(BaseModel):
     tipo: Literal["experimental", "control"] | None = None
 
 
-class UsuarioNuevo(BaseModel):
+class EstudianteNuevo(BaseModel):
+    """Cuenta creada por el docente, sin correo."""
+
+    grupo_id: int
     codigo: Texto = Field(min_length=3, max_length=40)
     clave: str = Field(min_length=8, max_length=100)
-    rol: Literal["estudiante", "docente"] = "estudiante"
-    grupo_id: int | None = None
 
 
-class UsuarioCambio(BaseModel):
+class EstudianteCambio(BaseModel):
     codigo: Texto | None = Field(None, min_length=3, max_length=40)
     correo: Annotated[Texto, AfterValidator(_correo)] | None = Field(
         None, max_length=120)
+    nombres: NombreObligatorio | None = Field(None, min_length=1, max_length=120)
+    apellidos: NombreObligatorio | None = Field(None, min_length=1, max_length=120)
+    apodo: Nombre | None = Field(None, max_length=40)
     clave: str | None = Field(None, min_length=8, max_length=100)
-    grupo_id: int | None = None
-    activo: bool | None = None
 
+
+class MatriculaCambio(BaseModel):
+    grupo_id: int | None = None
+    activa: bool | None = None
 
 class CasoNuevo(BaseModel):
     nombre: Texto = Field(min_length=1, max_length=100)
@@ -87,6 +153,7 @@ class CasoNuevo(BaseModel):
 
 
 class PracticaNueva(BaseModel):
+    curso_id: int
     titulo: Texto = Field(min_length=1, max_length=200)
     enunciado: Texto = Field(min_length=1, max_length=20000)
     formato_entrada: Texto = Field("", max_length=4000)
