@@ -36,7 +36,7 @@ defineProps<{ retro: Retroalimentacion }>();
       </ul>
 
       <p v-if="retro.publicada" class="nota">
-        Revisada por tu docente y publicada el {{ fecha(retro.publicada) }}.
+        Publicada el {{ fecha(retro.publicada) }} tras la revisión de tu docente.
         Se redactó con ayuda de inteligencia artificial.
       </p>
     </template>

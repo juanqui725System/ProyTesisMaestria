@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import ErroresFrecuentes from "../../components/docente/ErroresFrecuentes.vue";
+import ExportarDatos from "../../components/docente/ExportarDatos.vue";
 import SinCurso from "../../components/docente/SinCurso.vue";
 import Indicador from "../../components/docente/Indicador.vue";
 import { obtenerPanel } from "../../services/panel";
@@ -240,5 +241,7 @@ onMounted(async () => {
         actual de cada estudiante.
       </p>
     </div>
+
+    <ExportarDatos v-if="cursos.actual !== null" :curso-id="cursos.actual" />
   </div>
 </template>

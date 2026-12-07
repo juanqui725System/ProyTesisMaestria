@@ -168,6 +168,16 @@ el estudiante lo vea**. Se usa la API de Claude (de pago por uso).
 3. Abre `backend\.env`, escribe la clave después de `ANTHROPIC_API_KEY=` y guarda.
 4. Reinicia el trabajador. Debe mostrar `IA activa con el modelo ...`.
 
+### Probar gratis con Gemini
+
+Solo para pruebas. En `backend\.env` escribe `PROVEEDOR_IA=gemini` y la clave de
+https://aistudio.google.com en `GEMINI_API_KEY=`. `MODELO_GEMINI` elige el
+modelo (revisa en AI Studio cuáles hay y sus límites). Reinicia el trabajador:
+debe decir `IA activa con el modelo gemini-...`. Para pasar a Claude, cambia a
+`PROVEEDOR_IA=claude` y escribe `ANTHROPIC_API_KEY`. Antes de la validación,
+elige un proveedor y un modelo y no los cambies. Revisa las condiciones de uso
+de datos del plan gratuito antes de enviar código de estudiantes reales.
+
 No compartas `.env`. Sin clave, las retroalimentaciones quedan en cola; al
 configurarla se generan las pendientes.
 
@@ -203,6 +213,12 @@ actual de cada uno.
 | Observaciones de la IA correctas | Solo retroalimentaciones publicadas | 1.3.1 |
 | Tiempo hasta la retroalimentación | Mediana y promedio entre envío y publicación | 2.1.1 |
 | Errores frecuentes | Entregas y estudiantes con cada resultado o alerta | 2.2.2 |
+
+## Exportar datos
+
+En **Panel → Exportar datos** se descargan dos CSV del curso (por entrega y por
+estudiante), anónimos y listos para SPSS, Excel o R. El significado de cada
+variable está en `docs/exportacion-datos.md`.
 
 ## Panel del estudiante
 
