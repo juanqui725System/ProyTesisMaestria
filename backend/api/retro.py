@@ -1,11 +1,11 @@
-"""Cola de retroalimentación: qué entregas la reciben y cómo se genera."""
+﻿"""Cola de retroalimentación: qué entregas la reciben y cómo se genera."""
 
 import os
 from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from ia import claude
+from ia import proveedor
 from ia.contexto import VERSION
 
 from .analisis_estatico import limpiar
@@ -97,8 +97,8 @@ def generar(bd, retro):
     evaluacion = bd.get(Evaluacion, retro.evaluacion_id)
     entrega = bd.get(Entrega, evaluacion.entrega_id)
     try:
-        respuesta = claude.generar(datos_para_ia(entrega, evaluacion))
-    except claude.ErrorTemporal:
+        respuesta = proveedor.generar(datos_para_ia(entrega, evaluacion))
+    except proveedor.ErrorTemporal:
         retro.estado = "pendiente"
         bd.commit()
         raise

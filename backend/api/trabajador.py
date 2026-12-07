@@ -1,4 +1,4 @@
-"""Evalúa las entregas pendientes. Inicio: python -m api.trabajador
+﻿"""Evalúa las entregas pendientes. Inicio: python -m api.trabajador
 
 Pensado para ejecutar un solo trabajador a la vez.
 """
@@ -12,7 +12,7 @@ from sqlalchemy import select, update
 
 from evaluador.adaptadores import ADAPTADORES
 from evaluador.evaluacion import evaluar_practica
-from ia import claude
+from ia import proveedor
 
 from . import retro
 from .analisis_estatico import crear_analisis, limpiar
@@ -132,8 +132,8 @@ def main():
             .values(estado="pendiente")
         )
         bd.commit()
-    if claude.configurada():
-        print(f"IA activa con el modelo {claude.modelo()}.", flush=True)
+    if proveedor.configurada():
+        print(f"IA activa con el modelo {proveedor.modelo()}.", flush=True)
         threading.Thread(target=generar_retroalimentaciones, daemon=True).start()
     else:
         print("IA sin clave (backend/.env): las retroalimentaciones quedan "
