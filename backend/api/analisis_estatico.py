@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from evaluador.adaptadores import ADAPTADORES
-from evaluador.analisis import analizar
+from evaluador.analisis import LENGUAJES as LENGUAJES_ANALIZADOS, analizar
 
 from .modelos import Analisis, Hallazgo
 
@@ -20,7 +20,11 @@ def limpiar(texto):
 
 
 def crear_analisis(entrega):
-    """Un fallo del análisis se registra, pero no anula la evaluación."""
+    """Un fallo del análisis se registra, pero no anula la evaluación. Si el
+    lenguaje no tiene análisis estático (Pascal), no se crea registro: quedan
+    sin medir, no en cero."""
+    if entrega.lenguaje not in LENGUAJES_ANALIZADOS:
+        return None
     try:
         with tempfile.TemporaryDirectory(prefix="entrega-") as carpeta:
             fuente = Path(carpeta, ADAPTADORES[entrega.lenguaje].archivo_fuente)

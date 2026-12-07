@@ -1,4 +1,4 @@
-import type { Entrega, FiltrosEntregas, ResumenEntrega } from '../types'
+﻿import type { Entrega, FiltrosEntregas, NotaEntrega, ResumenEntrega } from '../types'
 import { pedir } from './http'
 
 export function listarEntregas(filtros: FiltrosEntregas = {}) {
@@ -16,3 +16,7 @@ export const enviarEntrega = (practica_id: number, codigo: string) =>
 
 export const reevaluarEntrega = (id: number) =>
   pedir<void>(`/entregas/${id}/reevaluar`, undefined, 'POST')
+
+/** Guarda la nota del docente; null la borra. Devuelve la nota con la del sistema. */
+export const ponerNota = (id: number, nota: number | null) =>
+  pedir<NotaEntrega>(`/entregas/${id}/nota`, { nota }, 'PUT')

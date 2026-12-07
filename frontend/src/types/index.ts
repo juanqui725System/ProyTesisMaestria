@@ -1,4 +1,4 @@
-/** Formas de los datos que entrega la API. */
+﻿/** Formas de los datos que entrega la API. */
 
 export type Rol = 'estudiante' | 'docente'
 
@@ -213,6 +213,30 @@ export interface Entrega extends ResumenEntrega {
     retroalimentacion: Retroalimentacion | null
     fallo_sistema?: string
   } | null
+  /** Solo para el docente. */
+  nota?: NotaEntrega
+}
+
+export interface CriterioNota {
+  puntos: number
+  maximo: number
+  medido: boolean
+}
+
+export interface NotaSistema {
+  total: number
+  /** Falso si faltó el análisis estático: la nota se llevó a 100 sin ese criterio. */
+  completa: boolean
+  criterios: Record<string, CriterioNota>
+}
+
+export interface NotaEntrega {
+  docente: number | null
+  se_puede_calificar: boolean
+  /** Nulo hasta que el docente pone su nota. */
+  sistema: NotaSistema | null
+  version: string
+  descripcion: Record<string, string>
 }
 
 export interface FiltrosEntregas {
@@ -241,7 +265,16 @@ export interface FiltrosPanel {
 }
 
 /** Un valor nulo significa que todavía no hay datos para calcularlo. */
+export interface Concordancia {
+  pares: number
+  diferencia_media?: number
+  sesgo?: number
+  porcentaje_dentro_de_10?: number | null
+  correlacion?: number | null
+}
+
 export interface Panel {
+  concordancia: Concordancia
   entregas: number
   entregas_hoy: number
   estudiantes: number

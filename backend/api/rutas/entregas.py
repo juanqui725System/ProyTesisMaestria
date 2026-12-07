@@ -10,8 +10,10 @@ from .. import esquemas
 from ..base_datos import obtener_bd
 from ..analisis_estatico import MEDIDAS
 from ..modelos import (
-    Entrega, Evaluacion, Matricula, Practica, Retroalimentacion, Usuario,
+    Entrega, Evaluacion, Matricula, Practica, Retroalimentacion, Usuario, ahora,
 )
+from ..nota import DESCRIPCION as DESCRIPCION_NOTA, VERSION as NOTA_VERSION
+from ..nota import calcular as calcular_nota
 from ..permisos import alcance_del_docente, condicion_entregas
 from ..seguridad import solo_docente, usuario_actual
 from .comun import guardar
@@ -231,11 +233,51 @@ def obtener_entrega(
     if not entrega or not puede_ver(bd, usuario, entrega):
         raise HTTPException(404, "La entrega no existe.")
     ultima = entrega.evaluaciones[-1] if entrega.evaluaciones else None
-    return {
+    datos = {
         **resumen_entrega(entrega, usuario),
         "codigo": entrega.codigo,
         "evaluacion": ver_evaluacion(ultima, usuario) if ultima else None,
     }
+    if usuario.rol == "docente":
+        datos["nota"] = ver_nota(entrega, ultima)
+    return datos
+
+
+def ver_nota(entrega, evaluacion):
+    """El docente ve la nota del sistema solo después de poner la suya, para que
+    no influya en su calificación. El estudiante nunca recibe notas."""
+    sistema = calcular_nota(evaluacion)
+    registrada = entrega.nota_docente is not None
+    return {
+        "docente": entrega.nota_docente,
+        "se_puede_calificar": sistema is not None,
+        "sistema": sistema if registrada else None,
+        "version": NOTA_VERSION,
+        "descripcion": DESCRIPCION_NOTA,
+    }
+
+
+@router.put("/{entrega_id}/nota")
+def poner_nota(
+    entrega_id: int,
+    datos: esquemas.NotaDocente,
+    docente: Usuario = Depends(solo_docente),
+    bd: Session = Depends(obtener_bd),
+):
+    """Guarda la nota del docente (o la borra) y devuelve la nota completa."""
+    entrega = bd.get(Entrega, entrega_id)
+    if not entrega or not puede_ver(bd, docente, entrega) \
+            or entrega.usuario.rol != "estudiante":
+        raise HTTPException(404, "La entrega no existe.")
+    ultima = entrega.evaluaciones[-1] if entrega.evaluaciones else None
+    if datos.nota is not None and calcular_nota(ultima) is None:
+        raise HTTPException(
+            409, "La entrega todavía no tiene un resultado que calificar.")
+    entrega.nota_docente = datos.nota
+    entrega.nota_docente_en = ahora() if datos.nota is not None else None
+    entrega.nota_docente_por = docente.id if datos.nota is not None else None
+    bd.commit()
+    return ver_nota(entrega, ultima)
 
 
 @router.post("/{entrega_id}/reevaluar", status_code=202)

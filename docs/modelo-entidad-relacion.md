@@ -51,7 +51,7 @@ Archivos: `modelo-er.png` (imagen), `modelo-er.svg` (vectorial, para Word) y
 | sesiones | Huella de la ficha de acceso y vencimiento | Seguridad |
 | practicas | Enunciado, descripción de entrada y salida, límites y publicación | |
 | casos_prueba | Entrada, salida esperada y si es oculto | 1.1.2 |
-| entregas | Código enviado, intento, estado y fecha de envío | 2.1.1, 2.2 |
+| entregas | Código enviado, intento, estado, fecha de envío y la nota del docente (con quién y cuándo la puso) | 2.1.1, 2.2, 1.3.2 |
 | evaluaciones | Ejecución del evaluador: estado, casos superados, tiempo y fallo del sistema | 1.1.1, 1.1.2, 1.4.1 |
 | resultados_caso | Veredicto, salida y tiempo de cada caso | 2.2.2 |
 | analisis | Medidas del código: alertas, complejidad y duplicación | 1.2.1, 1.2.2 |

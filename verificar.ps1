@@ -46,13 +46,13 @@ if ($docker) {
 }
 Show-Estado "Base de datos" $base "en la carpeta del proyecto: docker compose up -d --wait"
 
-foreach ($imagen in "gcc:14", "evaluador-analisis:1") {
+foreach ($imagen in "gcc:14", "evaluador-analisis:2") {
     $hay = $false
     if ($docker) {
         cmd /c "docker image inspect $imagen >nul 2>&1"
         $hay = $LASTEXITCODE -eq 0
     }
-    $como = if ($imagen -eq "gcc:14") { "docker pull gcc:14" } else { "en backend: docker build -t evaluador-analisis:1 analisis" }
+    $como = if ($imagen -eq "gcc:14") { "docker pull gcc:14" } else { "en backend: docker build -t evaluador-analisis:2 analisis" }
     Show-Estado "Imagen $imagen" $hay $como
 }
 

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..base_datos import obtener_bd
 from ..modelos import Grupo, Matricula, Usuario
+from ..nota import VERSION as NOTA_VERSION, calcular as calcular_nota
 from ..permisos import alcance_del_docente, exigir_curso, grupos_del_docente
 from ..seguridad import solo_docente
 from ..tiempo import ZONA, en_utc
@@ -27,13 +28,14 @@ router = APIRouter(
 
 COLUMNAS_ENTREGAS = (
     "estudiante", "paralelo", "condicion", "condicion_cod", "practica_id",
-    "practica", "intento", "enviada", "estado_entrega", "compila",
+    "practica", "lenguaje", "intento", "enviada", "estado_entrega", "compila",
     "casos_superados", "casos_totales", "porcentaje_casos",
     "segundos_evaluacion", "ejecuciones", "fallos_sistema", "alertas",
     "lineas_codigo", "complejidad_maxima", "duplicacion_porcentaje",
     "retro_estado", "retro_modelo", "tokens_entrada", "tokens_salida",
     "obs_ia", "obs_ia_correctas", "obs_ia_incorrectas", "obs_ia_sin_valorar",
-    "obs_docente", "horas_hasta_publicacion",
+    "obs_docente", "horas_hasta_publicacion", "nota_sistema", "nota_docente",
+    "nota_version",
 )
 
 COLUMNAS_ESTUDIANTES = (
@@ -149,6 +151,7 @@ def exportar_entregas(
         nombre_condicion, codigo_condicion = condicion(grupo)
         valida = ultima_valida(e)
         analisis = analisis_completo(valida)
+        nota = calcular_nota(valida)
         retro = valida.retroalimentacion if valida else None
         horas = None
         if retro and retro.publicada:
@@ -157,7 +160,7 @@ def exportar_entregas(
             "estudiante": e.usuario.codigo,
             "paralelo": texto(grupo.nombre if grupo else ""),
             "condicion": nombre_condicion, "condicion_cod": codigo_condicion,
-            "practica_id": e.practica_id, "practica": texto(e.practica.titulo),
+            "practica_id": e.practica_id, "practica": texto(e.practica.titulo), "lenguaje": e.lenguaje,
             "intento": e.intento,
             "enviada": en_utc(e.enviada).astimezone(ZONA).strftime("%Y-%m-%d %H:%M:%S"),
             "estado_entrega": e.estado,
@@ -177,6 +180,9 @@ def exportar_entregas(
             "tokens_entrada": retro.tokens_entrada if retro and retro.tokens_entrada else "",
             "tokens_salida": retro.tokens_salida if retro and retro.tokens_salida else "",
             "horas_hasta_publicacion": redondear(horas, 2),
+            "nota_sistema": redondear(nota["total"], 1) if nota else "",
+            "nota_docente": redondear(e.nota_docente, 1),
+            "nota_version": NOTA_VERSION,
         }
         fila.update(contar_observaciones(retro))
         filas.append(fila)

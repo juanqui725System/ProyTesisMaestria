@@ -69,18 +69,30 @@ def evaluar_practica(practica, ruta_codigo):
         fuente.mkdir()
         trabajo.mkdir()
         shutil.copyfile(ruta_codigo, fuente / adaptador.archivo_fuente)
+        for nombre, contenido in adaptador.archivos_extra:
+            (fuente / nombre).write_text(contenido, encoding="utf-8")
 
         compilacion = contenedor.ejecutar(
             adaptador.imagen,
             adaptador.compilar,
             [(fuente, "/src", True), (trabajo, "/work", False)],
-            segundos=30,
-            memoria_mb=512,
+            segundos=adaptador.segundos_compilacion,
+            memoria_mb=adaptador.memoria_compilacion_mb,
+            procesos=adaptador.procesos,
+            archivo_mb=adaptador.archivo_compilacion_mb,
+            tmp_mb=adaptador.tmp_compilacion_mb,
         )
         correcta = compilacion.codigo == 0
+        mensajes = compilacion.errores
+        if adaptador.mensajes_en_salida:
+            mensajes = compilacion.salida + compilacion.errores
+        if adaptador.ignorar_lineas:
+            mensajes = "\n".join(
+                linea for linea in mensajes.splitlines()
+                if not linea.startswith(adaptador.ignorar_lineas))
         informe["compilacion"] = {
             "correcta": correcta,
-            "mensajes": compilacion.errores,
+            "mensajes": mensajes[-20000:],
         }
 
         if not correcta:
@@ -92,8 +104,9 @@ def evaluar_practica(practica, ruta_codigo):
                     adaptador.ejecutar,
                     [(trabajo, "/work", True)],
                     entrada=caso["entrada"],
-                    segundos=segundos,
+                    segundos=segundos + adaptador.margen_segundos,
                     memoria_mb=memoria,
+                    procesos=adaptador.procesos,
                 )
                 veredicto = clasificar(resultado, caso["salida"])
                 informe["casos"].append({

@@ -18,7 +18,7 @@ defineProps<{ analisis: Analisis; docente?: boolean }>();
       <dl class="medidas">
         <div>
           <dt>Alertas</dt>
-          <dd>{{ analisis.total_alertas }}</dd>
+          <dd>{{ analisis.total_alertas ?? "—" }}</dd>
         </div>
         <div>
           <dt>Complejidad máxima</dt>
@@ -34,7 +34,11 @@ defineProps<{ analisis: Analisis; docente?: boolean }>();
         </div>
       </dl>
 
-      <p v-if="!analisis.total_alertas" class="nota">
+      <p v-if="analisis.total_alertas === null" class="nota">
+        Para este lenguaje no hay alertas automáticas: solo se miden la
+        complejidad, el código repetido y el tamaño.
+      </p>
+      <p v-else-if="!analisis.total_alertas" class="nota">
         La herramienta no encontró alertas. Eso no garantiza que el código sea
         correcto.
       </p>

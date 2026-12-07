@@ -10,7 +10,7 @@ import {
 import { obtenerPractica } from "../../services/practicas";
 import { estado } from "../../store/sesion";
 import type { Entrega, Practica, ResumenEntrega } from "../../types";
-import { ESTADOS, LENGUAJES, fecha } from "../../utils/textos";
+import { AYUDA_LENGUAJE, ESTADOS, EXTENSIONES, LENGUAJES, fecha } from "../../utils/textos";
 
 const ruta = useRoute();
 const id = Number(ruta.params.id);
@@ -167,6 +167,9 @@ onUnmounted(() => {
               Tu código en
               {{ LENGUAJES[practica.lenguaje] ?? practica.lenguaje }}
             </label>
+            <p v-if="AYUDA_LENGUAJE[practica.lenguaje]" class="nota">
+              {{ AYUDA_LENGUAJE[practica.lenguaje] }}
+            </p>
             <textarea
               id="codigo"
               v-model="codigo"
@@ -188,7 +191,7 @@ onUnmounted(() => {
                 o abre un archivo:
                 <input
                   type="file"
-                  accept=".cpp,.cc,.cxx"
+                  :accept="EXTENSIONES[practica.lenguaje]"
                   @change="abrirArchivo"
                 />
               </label>

@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from datetime import date, timedelta
-from statistics import mean, median
+from statistics import StatisticsError, correlation, mean, median
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -13,6 +13,7 @@ from ..modelos import (
     Analisis, Entrega, Evaluacion, Matricula, Practica, Retroalimentacion,
     Usuario, ahora,
 )
+from ..nota import calcular as calcular_nota
 from ..permisos import alcance_del_docente, condicion_entregas
 from ..seguridad import solo_docente
 from ..tiempo import ZONA, en_utc, inicio_del_dia
@@ -63,6 +64,33 @@ def consultar(bd, alcance, cursos, practica_id, grupo_id, desde, hasta):
         consulta = consulta.where(
             Entrega.enviada < inicio_del_dia(hasta + timedelta(days=1)))
     return bd.scalars(consulta).all()
+
+
+def concordancia(calificadas):
+    """Indicador 1.3.2: la nota del sistema frente a la del docente, en las
+    entregas que el docente calificó. El kappa o el CCI se calculan en SPSS con
+    la exportación; aquí solo un resumen."""
+    pares = []
+    for entrega, ultima in calificadas:
+        sistema = calcular_nota(ultima)
+        if entrega.nota_docente is not None and sistema:
+            pares.append((sistema["total"], entrega.nota_docente))
+    if not pares:
+        return {"pares": 0}
+    diferencias = [s - d for s, d in pares]
+    try:
+        correlacion = round(correlation(*zip(*pares)), 2) if len(pares) >= 3 \
+            else None
+    except StatisticsError:  # todas las notas iguales
+        correlacion = None
+    return {
+        "pares": len(pares),
+        "diferencia_media": round(mean(abs(x) for x in diferencias), 1),
+        "sesgo": round(mean(diferencias), 1),
+        "porcentaje_dentro_de_10": porcentaje(
+            sum(abs(x) <= 10 for x in diferencias), len(pares)),
+        "correlacion": correlacion,
+    }
 
 
 def errores(entregas):
@@ -167,6 +195,7 @@ def panel(
     estados = Counter(r.estado for _, r in retros)
 
     return {
+        "concordancia": concordancia(calificadas),
         "entregas": len(entregas),
         "entregas_hoy": sum(en_utc(e.enviada) >= hoy for e in entregas),
         "estudiantes": len({e.usuario_id for e in entregas}),

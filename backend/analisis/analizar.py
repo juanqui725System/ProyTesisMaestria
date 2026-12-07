@@ -1,11 +1,16 @@
 """Se ejecuta dentro del contenedor: analiza un archivo sin ejecutarlo.
 
 Uso: python3 analizar.py <archivo>   (escribe un JSON en la salida estándar)
+
+El lenguaje se deduce de la extensión. Alertas: Cppcheck para C++ y Ruff para
+Python. Java y C# solo tienen métricas (Lizard): `total_alertas` queda en null,
+que significa «no medido», no cero.
 """
 
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import lizard
 
@@ -41,6 +46,37 @@ def alertas(archivo):
             continue
         hallazgos.add((int(numero), int(columna), severidad, regla, mensaje[:300]))
     return sorted(hallazgos)
+
+
+# Reglas de Ruff elegidas para un curso inicial: errores probables, no estilo.
+REGLAS_RUFF = "F,E711,E712,E713,E714,E721,E731,E741,E9"
+ERRORES_RUFF = ("F821", "F822", "F823", "F63", "F70", "F72", "E9")
+
+
+def alertas_python(archivo):
+    """Alertas de Ruff, ordenadas por línea."""
+    proceso = subprocess.run(
+        ["ruff", "check", "--isolated", "--no-cache", "--select", REGLAS_RUFF,
+         "--output-format", "json", archivo],
+        capture_output=True, text=True, errors="replace",
+    )
+    if proceso.returncode not in (0, 1):  # 1 = encontró alertas
+        raise RuntimeError(f"Ruff falló: {proceso.stderr[:500]}")
+    hallazgos = set()
+    for h in json.loads(proceso.stdout or "[]"):
+        regla = h.get("code") or "ruff"
+        severidad = "error" if regla.startswith(ERRORES_RUFF) else (
+            "warning" if regla.startswith("F") else "style")
+        hallazgos.add((
+            h["location"]["row"], h["location"]["column"], severidad, regla,
+            h["message"][:300]))
+    return sorted(hallazgos)
+
+
+def version_ruff():
+    proceso = subprocess.run(
+        ["ruff", "--version"], capture_output=True, text=True, check=True)
+    return proceso.stdout.strip()
 
 
 def metricas(archivo):
@@ -81,13 +117,19 @@ def version_cppcheck():
 
 def main():
     archivo = sys.argv[1]
-    encontrados = alertas(archivo)
+    extension = Path(archivo).suffix.lower()
+    if extension == ".py":
+        encontrados, herramienta = alertas_python(archivo), version_ruff()
+    elif extension == ".cpp":
+        encontrados, herramienta = alertas(archivo), version_cppcheck()
+    else:
+        encontrados, herramienta = None, "sin alertas para este lenguaje"
     informe = {
-        "herramientas": f"{version_cppcheck()}; Lizard {lizard.version}",
-        "total_alertas": len(encontrados),
+        "herramientas": f"{herramienta}; Lizard {lizard.version}",
+        "total_alertas": None if encontrados is None else len(encontrados),
         "hallazgos": [
             dict(zip(("linea", "columna", "severidad", "regla", "mensaje"), h))
-            for h in encontrados[:MAXIMO_HALLAZGOS]
+            for h in (encontrados or [])[:MAXIMO_HALLAZGOS]
         ],
         **metricas(archivo),
     }

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import ErroresFrecuentes from "../../components/docente/ErroresFrecuentes.vue";
@@ -41,6 +41,18 @@ const detalleHoras = computed(
     `Mediana. Promedio: ${duracion(panel.value?.horas_promedio ?? null)}, ` +
     `${panel.value?.publicadas} publicadas`
 );
+
+const detalleConcordancia = computed(() => {
+  const c = panel.value?.concordancia;
+  if (!c?.pares) {
+    return "Diferencia entre la nota del sistema y la tuya. Aún no calificas entregas.";
+  }
+  const r = c.correlacion == null ? "" : ` · correlación ${c.correlacion}`;
+  return (
+    `Diferencia media en ${c.pares} entregas calificadas · ` +
+    `${porcentaje(c.porcentaje_dentro_de_10 ?? null)} a 10 puntos o menos${r}`
+  );
+});
 
 async function cargar() {
   const turno = ++consulta;
@@ -151,6 +163,11 @@ onMounted(async () => {
           titulo="Observaciones de la IA correctas"
           :valor="porcentaje(panel.porcentaje_correctas)"
           :detalle="`De ${panel.observaciones_valoradas} valoradas y publicadas`"
+        />
+        <Indicador
+          titulo="Concordancia con tu nota"
+          :valor="panel.concordancia.pares ? `${panel.concordancia.diferencia_media} pts` : null"
+          :detalle="detalleConcordancia"
         />
         <Indicador
           titulo="Tiempo hasta la retroalimentación"

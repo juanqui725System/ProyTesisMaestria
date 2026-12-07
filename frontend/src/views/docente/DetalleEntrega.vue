@@ -1,6 +1,7 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import NotaDocente from "../../components/docente/NotaDocente.vue";
 import RevisionRetroalimentacion from "../../components/docente/RevisionRetroalimentacion.vue";
 import Resultado from "../../components/Resultado.vue";
 import { obtenerEntrega, reevaluarEntrega } from "../../services/entregas";
@@ -78,6 +79,12 @@ onUnmounted(() => {
           <pre class="codigo">{{ entrega.codigo }}</pre>
         </section>
         <div>
+          <NotaDocente
+            v-if="entrega.nota"
+            :entrega-id="entrega.id"
+            :nota="entrega.nota"
+            @cambio="cargar"
+          />
           <RevisionRetroalimentacion :entrega="entrega" @cambio="cargar" />
           <Resultado :entrega="entrega" docente />
           <button

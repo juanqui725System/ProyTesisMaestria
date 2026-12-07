@@ -23,7 +23,10 @@ class Resultado:
     salida_excedida: bool
 
 
-def argumentos_docker(nombre, imagen, comando, montajes, memoria_mb, segundos):
+def argumentos_docker(
+    nombre, imagen, comando, montajes, memoria_mb, segundos, procesos=64,
+    archivo_mb=50, tmp_mb=64,
+):
     """Construye la orden `docker run` con todas las restricciones."""
     args = [
         "docker", "run", "--rm", "-i",
@@ -33,12 +36,12 @@ def argumentos_docker(nombre, imagen, comando, montajes, memoria_mb, segundos):
         "--memory", f"{memoria_mb}m",
         "--memory-swap", f"{memoria_mb}m",
         "--cpus", "1",
-        "--pids-limit", "64",
+        "--pids-limit", str(procesos),
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
         "--read-only",
-        "--tmpfs", "/tmp:rw,size=64m",
-        "--ulimit", "fsize=52428800",
+        "--tmpfs", f"/tmp:rw,size={tmp_mb}m",
+        "--ulimit", f"fsize={archivo_mb * 1024 * 1024}",
         "--user", "65534:65534",
         "--log-driver", "none",
     ]
@@ -101,10 +104,14 @@ def _escribir(flujo, datos):
         pass  # el programa terminó sin leer toda la entrada
 
 
-def ejecutar(imagen, comando, montajes, entrada="", segundos=2, memoria_mb=256):
+def ejecutar(
+    imagen, comando, montajes, entrada="", segundos=2, memoria_mb=256,
+    procesos=64, archivo_mb=50, tmp_mb=64,
+):
     nombre = f"evaluador-{uuid.uuid4().hex[:12]}"
     args = argumentos_docker(
-        nombre, imagen, comando, montajes, memoria_mb, segundos
+        nombre, imagen, comando, montajes, memoria_mb, segundos, procesos,
+        archivo_mb, tmp_mb,
     )
 
     def detener():

@@ -223,9 +223,15 @@ class Entrega(Base):
     # pendiente | en_proceso | evaluada | no_compila | error_sistema
     estado: Mapped[str] = mapped_column(String(20), default="pendiente", index=True)
     enviada: Mapped[datetime] = columna_fecha()
+    # Nota de 0 a 100 que pone el docente; se compara con la del sistema.
+    nota_docente: Mapped[float | None]
+    nota_docente_en: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True))
+    nota_docente_por: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id"))
 
     practica: Mapped[Practica] = relationship()
-    usuario: Mapped[Usuario] = relationship()
+    usuario: Mapped[Usuario] = relationship(foreign_keys=[usuario_id])
     evaluaciones: Mapped[list["Evaluacion"]] = relationship(order_by="Evaluacion.id")
 
 

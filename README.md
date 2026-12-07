@@ -1,6 +1,6 @@
 # Evaluador de prácticas de programación
 
-Prototipo: compila una entrega en C++ dentro de un contenedor Docker aislado y
+Prototipo: compila (o ejecuta) una entrega en C++, Python, Java, C# o Pascal dentro de un contenedor Docker aislado y
 la compara con casos de prueba. Tiene API, base de datos y páginas web para el
 estudiante y el docente.
 
@@ -33,7 +33,10 @@ docker-compose.yml  base de datos
 - Python 3.10 o posterior
 - Node.js 22.12 o posterior
 - Docker Desktop abierto
-- La imagen del compilador: `docker pull gcc:14`
+- Las imágenes de los lenguajes: `docker pull gcc:14` (C++, obligatoria). Para
+  los demás, solo los que uses: `python:3.13-slim-trixie`,
+  `eclipse-temurin:21-jdk`, `mcr.microsoft.com/dotnet/sdk:8.0`; Pascal se
+  construye con `lenguajes\construir.ps1` (ver abajo).
 
 ## Primera vez
 
@@ -45,7 +48,8 @@ docker compose up -d --wait
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-docker build -t evaluador-analisis:1 analisis      # herramientas de análisis
+docker build -t evaluador-analisis:2 analisis      # herramientas de análisis
+powershell -ExecutionPolicy Bypass -File .\lenguajes\construir.ps1   # imagen de Pascal
 .\.venv\Scripts\python.exe -m api.crear_docente docente
 .\.venv\Scripts\python.exe -m api.datos_ejemplo   # opcional: estudiante y práctica
 
@@ -144,10 +148,18 @@ Cuando una entrega compila, se analiza sin ejecutarla, en un contenedor aislado:
 
 | Medida | Herramienta |
 |---|---|
-| Alertas (error, advertencia, estilo, rendimiento, portabilidad) | Cppcheck 2.17.1 |
+| Alertas en C++ (error, advertencia, estilo, rendimiento, portabilidad) | Cppcheck 2.17.1 |
+| Alertas en Python | Ruff 0.17.6 |
 | Complejidad ciclomática por función y líneas de código | Lizard 1.26.1 |
 | Código repetido: porcentaje de fragmentos iguales, sin contar nombres de variables, desde 70 elementos | Lizard 1.26.1 |
 
+- Disponibilidad por lenguaje: C++ y Python tienen alertas y métricas; Java y C#
+  solo métricas (alertas «no medidas»); Pascal no tiene análisis y la nota
+  reparte sus puntos entre los demás criterios.
+- Las alertas de lenguajes distintos no son comparables entre sí.
+- Java: la clase principal debe llamarse `Main`, sin paquete. C#: sirven las
+  instrucciones de nivel superior; el primer compilado es lento (~6 s).
+- Python sin funciones da complejidad 0 en Lizard.
 - Las advertencias del compilador se guardan aparte y no cuentan como alertas.
 - Las entregas que no compilan no se analizan.
 - Si el análisis falla, la evaluación se conserva y las medidas quedan vacías.
@@ -214,6 +226,22 @@ actual de cada uno.
 | Tiempo hasta la retroalimentación | Mediana y promedio entre envío y publicación | 2.1.1 |
 | Errores frecuentes | Entregas y estudiantes con cada resultado o alerta | 2.2.2 |
 
+## Nota del sistema y concordancia con el docente
+
+Cada entrega con resultado tiene una **nota del sistema** de 0 a 100, calculada
+con una rúbrica fija sin IA (`backend/api/nota.py`): compila 10, casos de prueba
+60, alertas 15, complejidad 10 y código repetido 5. Si no compila, es 0; si el
+análisis estático falló, se calcula con los demás criterios y se lleva a 100.
+
+- **El docente** califica cada entrega que quiera en el detalle de la entrega
+  («Tu nota»). Al guardarla ve la nota del sistema y su desglose; antes no, para
+  que no influya en su calificación. El estudiante no ve ninguna nota.
+- El **Panel** muestra la diferencia media entre ambas notas, el porcentaje de
+  entregas a 10 puntos o menos y la correlación (indicador 1.3.2). El kappa
+  ponderado o el CCI se calculan en SPSS con la exportación.
+- **La rúbrica debe aprobarla tu director y no cambiar durante la validación.**
+  Si se modifica, cambia `VERSION` en `nota.py`; la exportación la registra.
+
 ## Exportar datos
 
 En **Panel → Exportar datos** se descargan dos CSV del curso (por entrega y por
@@ -267,5 +295,3 @@ al compilar, la carpeta de salida), y límites de tiempo, memoria, procesos y sa
 Calificaciones,
 pruebas académicas, encuestas, otros lenguajes y más pruebas de seguridad (por
 ejemplo, limitar los intentos de acceso).
-#   P r o y T e s i s M a e s t r i a  
- 

@@ -8,8 +8,9 @@ from pathlib import Path
 from . import contenedor
 from .adaptadores import ADAPTADORES
 
-IMAGEN = "evaluador-analisis:1"
-LENGUAJES = ("cpp",)
+IMAGEN = "evaluador-analisis:2"
+# Pascal no tiene análisis estático: Lizard no lo admite.
+LENGUAJES = ("cpp", "python", "java", "csharp")
 
 
 def analizar(lenguaje, ruta_codigo):

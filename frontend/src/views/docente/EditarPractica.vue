@@ -6,7 +6,7 @@ import { cambiarPractica, crearPractica, obtenerPractica } from '../../services/
 import SinCurso from '../../components/docente/SinCurso.vue'
 import { cursos } from '../../store/curso'
 import type { DatosPractica } from '../../types'
-import { LENGUAJES } from '../../utils/textos'
+import { AYUDA_LENGUAJE, LENGUAJES } from '../../utils/textos'
 
 const ruta = useRoute()
 const router = useRouter()
@@ -150,6 +150,7 @@ onBeforeRouteLeave((destino) => {
                 {{ nombre }}
               </option>
             </select>
+            <span class="nota">{{ AYUDA_LENGUAJE[datos.lenguaje] }}</span>
           </label>
           <label>
             Tiempo por caso (s)

@@ -94,6 +94,11 @@ class MiembroCurso(BaseModel):
     grupos: list[int] | None = Field(default=None, max_length=100)
 
 
+class NotaDocente(BaseModel):
+    # None borra la nota.
+    nota: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+
+
 class AlcanceDocente(BaseModel):
     grupos: list[int] | None = Field(default=None, max_length=100)
 
@@ -158,7 +163,7 @@ class PracticaNueva(BaseModel):
     enunciado: Texto = Field(min_length=1, max_length=20000)
     formato_entrada: Texto = Field("", max_length=4000)
     formato_salida: Texto = Field("", max_length=4000)
-    lenguaje: Literal["cpp"] = "cpp"
+    lenguaje: Literal["cpp", "python", "java", "csharp", "pascal"] = "cpp"
     limite_segundos: int = Field(2, ge=1, le=10)
     limite_memoria_mb: int = Field(256, ge=32, le=512)
     publicada: bool = False
