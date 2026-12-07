@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import { confirmar } from '../../utils/dialogos'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import FormularioCaso from '../../components/docente/FormularioCaso.vue'
-import { cambiarPractica, crearPractica, obtenerPractica } from '../../services/practicas'
+import { cambiarPractica, crearPractica, listarPracticas, obtenerPractica } from '../../services/practicas'
 import SinCurso from '../../components/docente/SinCurso.vue'
 import { cursos } from '../../store/curso'
 import type { DatosPractica } from '../../types'
-import { AYUDA_LENGUAJE, LENGUAJES } from '../../utils/textos'
+import { AYUDA_LENGUAJE, LENGUAJES, aCampoFecha, desdeCampoFecha } from '../../utils/textos'
 
 const ruta = useRoute()
 const router = useRouter()
@@ -21,6 +22,7 @@ const claves = ref<number[]>([siguiente++])
 const datos = ref<DatosPractica>({
   curso_id: cursos.actual ?? 0,
   titulo: '',
+  grupo: '',
   enunciado: '',
   formato_entrada: '',
   formato_salida: '',
@@ -28,6 +30,7 @@ const datos = ref<DatosPractica>({
   limite_segundos: 2,
   limite_memoria_mb: 256,
   publicada: false,
+  fecha_limite: null,
   casos: [casoVacio()],
 })
 const bloqueado = ref(false)
@@ -41,7 +44,16 @@ const sinGuardar = computed(
 )
 instantanea.value = JSON.stringify(datos.value)
 
+const gruposExistentes = ref<string[]>([])
+
 onMounted(async () => {
+  if (cursos.actual !== null) {
+    listarPracticas(cursos.actual)
+      .then((l) => {
+        gruposExistentes.value = [...new Set(l.map((p) => p.grupo ?? ''))].filter(Boolean)
+      })
+      .catch(() => {})
+  }
   const origen = id ?? original
   if (!origen) return
   try {
@@ -50,6 +62,7 @@ onMounted(async () => {
       // Una práctica editada conserva su curso; una copia va al curso actual.
       curso_id: id ? practica.curso_id! : (cursos.actual ?? practica.curso_id!),
       titulo: id ? practica.titulo : `${practica.titulo} (copia)`.slice(0, 200),
+      grupo: practica.grupo ?? '',
       enunciado: practica.enunciado,
       formato_entrada: practica.formato_entrada,
       formato_salida: practica.formato_salida,
@@ -57,6 +70,7 @@ onMounted(async () => {
       limite_segundos: practica.limite_segundos,
       limite_memoria_mb: practica.limite_memoria_mb,
       publicada: id ? practica.publicada : false,
+      fecha_limite: id ? (practica.fecha_limite ?? null) : null,
       casos: practica.casos.map((c) => ({
         nombre: c.nombre,
         entrada: c.entrada ?? '',
@@ -102,9 +116,9 @@ async function guardar() {
   }
 }
 
-onBeforeRouteLeave((destino) => {
+onBeforeRouteLeave(async (destino) => {
   if (destino.name === 'ingreso' || !sinGuardar.value) return true
-  return confirm('Hay cambios sin guardar. ¿Salir de todos modos?')
+  return confirmar('Hay cambios sin guardar. ¿Salir de todos modos?', 'Salir')
 })
 </script>
 
@@ -125,6 +139,18 @@ onBeforeRouteLeave((destino) => {
         <label>
           Título
           <input v-model="datos.titulo" required maxlength="200" />
+        </label>
+        <label>
+          Práctica a la que pertenece (opcional)
+          <input v-model="datos.grupo" maxlength="120" list="grupos-existentes"
+                 placeholder="Ej. Práctica 1" />
+          <datalist id="grupos-existentes">
+            <option v-for="g in gruposExistentes" :key="g" :value="g" />
+          </datalist>
+          <span class="nota">
+            Si esta práctica tiene varios ejercicios, crea uno por ejercicio y
+            escribe aquí el mismo nombre en todos: el estudiante los verá juntos.
+          </span>
         </label>
         <label>
           Enunciado
@@ -163,6 +189,20 @@ onBeforeRouteLeave((destino) => {
                    required :disabled="bloqueado" />
           </label>
         </div>
+        <label>
+          Fecha límite de entrega (opcional)
+          <input
+            type="datetime-local"
+            :value="aCampoFecha(datos.fecha_limite)"
+            @input="datos.fecha_limite = desdeCampoFecha(($event.target as HTMLInputElement).value)"
+          />
+          <span class="nota">
+            Después de esta fecha y hora el estudiante ya no puede enviar. Vacío:
+            sin plazo. Puedes cambiarla aunque ya haya entregas.
+            Si la práctica tiene varios ejercicios, al cambiarla se aplica a
+            todos los del mismo grupo.
+          </span>
+        </label>
         <label class="casilla">
           <input v-model="datos.publicada" type="checkbox" />
           Publicada (visible para los estudiantes)

@@ -48,8 +48,15 @@ export interface ResumenPractica {
   curso_id?: number
   curso?: string
   titulo: string
+  /** Práctica a la que pertenece el ejercicio; vacío = suelta. */
+  grupo?: string
+  /** Solo en la lista del estudiante: superó todos los casos alguna vez. */
+  resuelta?: boolean
   lenguaje: string
   publicada: boolean
+  /** Hasta cuándo se reciben entregas; null = sin plazo. */
+  fecha_limite?: string | null
+  cerrada?: boolean
 }
 
 export interface Caso {
@@ -75,6 +82,7 @@ export interface Practica extends ResumenPractica {
 export interface DatosPractica {
   curso_id: number
   titulo: string
+  grupo: string
   enunciado: string
   formato_entrada: string
   formato_salida: string
@@ -82,6 +90,7 @@ export interface DatosPractica {
   limite_segundos: number
   limite_memoria_mb: number
   publicada: boolean
+  fecha_limite: string | null
   casos: Required<Caso>[]
 }
 

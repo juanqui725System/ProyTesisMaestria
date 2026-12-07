@@ -1,7 +1,7 @@
 """Datos que la API recibe."""
 
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
@@ -160,6 +160,7 @@ class CasoNuevo(BaseModel):
 class PracticaNueva(BaseModel):
     curso_id: int
     titulo: Texto = Field(min_length=1, max_length=200)
+    grupo: Nombre = Field("", max_length=120)
     enunciado: Texto = Field(min_length=1, max_length=20000)
     formato_entrada: Texto = Field("", max_length=4000)
     formato_salida: Texto = Field("", max_length=4000)
@@ -167,6 +168,7 @@ class PracticaNueva(BaseModel):
     limite_segundos: int = Field(2, ge=1, le=10)
     limite_memoria_mb: int = Field(256, ge=32, le=512)
     publicada: bool = False
+    fecha_limite: datetime | None = None
     casos: list[CasoNuevo] = Field(min_length=1, max_length=50)
 
 

@@ -23,6 +23,7 @@ header {
   padding: 0.75rem 1rem;
   background: var(--tarjeta);
   border-bottom: 3px solid var(--principal);
+  box-shadow: 0 2px 6px rgb(31 36 48 / 0.08);
 }
 .marca { margin-right: auto; font-weight: 700; color: inherit; text-decoration: none; }
 .usuario { color: var(--suave); }
@@ -74,16 +75,29 @@ textarea {
   resize: vertical;
 }
 
-button {
+button, .boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   padding: 0.5rem 1rem;
   border: 1px solid var(--principal);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--principal);
   color: #fff;
+  font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgb(31 36 48 / 0.12);
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.05s;
 }
-button:disabled { opacity: 0.5; cursor: default; }
-button.secundario { background: var(--tarjeta); color: var(--principal); }
+button:hover:not(:disabled), .boton:hover { background: #7d1b1f; border-color: #7d1b1f; box-shadow: 0 2px 6px rgb(155 34 38 / 0.3); }
+a.boton, a.boton:hover { text-decoration: none; color: #fff; }
+button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+button:focus-visible, .boton:focus-visible, nav a:focus-visible { outline: 3px solid #e8b4b6; outline-offset: 2px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+button.secundario { background: var(--tarjeta); color: var(--principal); box-shadow: none; }
+button.secundario:hover:not(:disabled) { background: #fbeeee; color: #7d1b1f; border-color: #7d1b1f; box-shadow: none; }
 
 .lista, .casos, .historial { list-style: none; padding: 0; }
 .lista a { display: flex; justify-content: space-between; gap: 1rem; color: inherit; text-decoration: none; }
@@ -117,19 +131,21 @@ summary { cursor: pointer; padding: 0.25rem 0; }
 
 /* Pantallas del docente */
 header { flex-wrap: wrap; }
-nav { display: flex; gap: 1rem; margin-right: auto; }
+nav { display: flex; gap: 0.25rem; margin-right: auto; }
 header:has(nav) .marca { margin-right: 0; }
 nav a, td a { color: var(--principal); }
-nav a.router-link-active { font-weight: 700; }
+nav a {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 500;
+  transition: background-color 0.15s;
+}
+nav a:hover { background: #fbeeee; }
+nav a.router-link-active { background: var(--principal); color: #fff; font-weight: 600; }
+.curso select { font-weight: 600; }
 
 .titulo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.boton {
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  background: var(--principal);
-  color: #fff;
-  text-decoration: none;
-}
 
 .tabla { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

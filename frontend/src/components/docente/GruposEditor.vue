@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { reactive, ref, watch } from "vue";
 import {
   crearGrupo,
@@ -55,8 +56,8 @@ const guardar = (g: Grupo) =>
     "Paralelo actualizado."
   );
 
-function eliminar(g: Grupo) {
-  if (!confirm(`¿Eliminar el paralelo "${g.nombre}"?`)) return;
+async function eliminar(g: Grupo) {
+  if (!(await confirmar(`¿Eliminar el paralelo "${g.nombre}"?`, "Eliminar"))) return;
   intentar(() => eliminarGrupo(g.id), "Paralelo eliminado.");
 }
 

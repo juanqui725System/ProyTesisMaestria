@@ -15,6 +15,8 @@ from . import modelos  # noqa: F401  (registra las tablas)
 from .base_datos import Base
 
 COLUMNAS_NUEVAS = (
+    ("practicas", "grupo", "VARCHAR(120) NOT NULL DEFAULT ''"),
+    ("practicas", "fecha_limite", "TIMESTAMP WITH TIME ZONE"),
     ("practicas", "formato_entrada", "TEXT NOT NULL DEFAULT ''"),
     ("practicas", "formato_salida", "TEXT NOT NULL DEFAULT ''"),
     ("usuarios", "activo", "BOOLEAN NOT NULL DEFAULT TRUE"),

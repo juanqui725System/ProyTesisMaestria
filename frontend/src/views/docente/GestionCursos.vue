@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { onMounted, reactive, ref } from "vue";
 import {
   agregarDocente,
@@ -92,12 +93,13 @@ const alternarNombres = (c: Curso) =>
     "Preferencia guardada."
   );
 
-function alternarArchivo(c: Curso) {
+async function alternarArchivo(c: Curso) {
   if (
     c.activo &&
-    !confirm(
-      `¿Archivar "${c.nombre}"? Los estudiantes dejarán de verlo y no se podrán inscribir; los datos se conservan.`
-    )
+    !(await confirmar(
+      `¿Archivar "${c.nombre}"? Los estudiantes dejarán de verlo y no se podrán inscribir; los datos se conservan.`,
+      "Archivar"
+    ))
   )
     return;
   intentar(
@@ -114,8 +116,8 @@ const agregar = (c: Curso) =>
     alcance[c.id] = { todos: true, grupos: [] };
   }, "Docente agregado al curso.");
 
-function quitar(c: Curso, id: number, nombre: string) {
-  if (!confirm(`¿Quitar a ${nombre} de "${c.nombre}"?`)) return;
+async function quitar(c: Curso, id: number, nombre: string) {
+  if (!(await confirmar(`¿Quitar a ${nombre} de "${c.nombre}"?`, "Quitar"))) return;
   intentar(() => quitarDocente(c.id, id), "Docente quitado del curso.");
 }
 

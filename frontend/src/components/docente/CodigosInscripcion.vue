@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { onMounted, reactive, ref, watch } from "vue";
 import {
   cambiarInscripcion,
@@ -56,8 +57,8 @@ const guardarFecha = (c: Inscripcion) =>
     "Fecha actualizada."
   );
 
-function eliminar(c: Inscripcion) {
-  if (!confirm(`¿Eliminar el código ${c.codigo}?`)) return;
+async function eliminar(c: Inscripcion) {
+  if (!(await confirmar(`¿Eliminar el código ${c.codigo}?`, "Eliminar"))) return;
   intentar(() => eliminarInscripcion(c.id), "Código eliminado.");
 }
 

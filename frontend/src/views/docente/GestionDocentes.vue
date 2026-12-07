@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { onMounted, reactive, ref } from "vue";
 import {
   cambiarDocente,
@@ -59,10 +60,10 @@ const guardarClave = () =>
     cambioClave.id = null;
   }, "Clave actualizada.");
 
-function alternar(d: CuentaDocente, campo: "activo" | "administrador") {
+async function alternar(d: CuentaDocente, campo: "activo" | "administrador") {
   const accion = campo === "activo" ? (d.activo ? "Bloquear" : "Desbloquear")
     : d.administrador ? "Quitar permisos de administrador a" : "Hacer administrador a";
-  if (!confirm(`¿${accion} ${d.nombre}?`)) return;
+  if (!(await confirmar(`¿${accion} ${d.nombre}?`))) return;
   intentar(() => cambiarDocente(d.id, { [campo]: !d[campo] }), "Cambio guardado.");
 }
 

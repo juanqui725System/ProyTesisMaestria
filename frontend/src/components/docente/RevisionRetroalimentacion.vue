@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { computed, ref, watch } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import {
@@ -88,19 +89,19 @@ async function intentar(accion: () => Promise<unknown>, exito: string) {
   }
 }
 
-function pedir() {
+async function pedir() {
   if (
     retro.value &&
-    !confirm("Al generar de nuevo se reemplaza lo que escribiste. ¿Continuar?")
+    !(await confirmar("Al generar de nuevo se reemplaza lo que escribiste. ¿Continuar?", "Continuar"))
   )
     return;
   intentar(() => pedirRetroalimentacion(props.entrega.id), "Solicitada.");
 }
 
-function enviar(publicar: boolean) {
+async function enviar(publicar: boolean) {
   if (
     publicar &&
-    !confirm("Una vez publicada no se puede modificar. ¿Publicar?")
+    !(await confirmar("Una vez publicada no se puede modificar. ¿Publicar?", "Publicar"))
   )
     return;
   const revision: Revision = {
@@ -122,9 +123,9 @@ function enviar(publicar: boolean) {
   );
 }
 
-onBeforeRouteLeave((destino) => {
+onBeforeRouteLeave(async (destino) => {
   if (destino.name === "ingreso" || !sinGuardar.value) return true;
-  return confirm("Hay cambios sin guardar. ¿Salir de todos modos?");
+  return confirmar("Hay cambios sin guardar. ¿Salir de todos modos?", "Salir");
 });
 </script>
 

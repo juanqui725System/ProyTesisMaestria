@@ -1,12 +1,14 @@
 """Prácticas y sus casos de prueba."""
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from .. import esquemas
 from ..base_datos import obtener_bd
-from ..modelos import CasoPrueba, Entrega, Practica, Usuario
+from ..modelos import CasoPrueba, Entrega, Evaluacion, Practica, Usuario
 from ..permisos import cursos_del_docente, cursos_del_estudiante, exigir_curso
 from ..seguridad import solo_docente, usuario_actual
 from .comun import guardar
@@ -16,6 +18,31 @@ router = APIRouter(prefix="/practicas", tags=["practicas"])
 # Con entregas registradas, estos campos cambiarían el sentido de los resultados.
 FIJOS = ("lenguaje", "limite_segundos", "limite_memoria_mb")
 CAMPOS_CASO = ("nombre", "entrada", "salida", "oculto")
+
+
+def plazo_vencido(practica):
+    limite = practica.fecha_limite
+    if limite is None:
+        return False
+    if limite.tzinfo is None:  # SQLite devuelve fechas sin zona
+        limite = limite.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) > limite
+
+
+def hermanas(bd, practica):
+    """Los otros ejercicios de la misma práctica (mismo curso y grupo)."""
+    if not practica.grupo:
+        return []
+    return list(bd.scalars(select(Practica).where(
+        Practica.curso_id == practica.curso_id,
+        Practica.grupo == practica.grupo, Practica.id != practica.id)))
+
+
+def heredar_plazo(practica, otras):
+    for otra in otras:
+        if otra.fecha_limite is not None:
+            practica.fecha_limite = otra.fecha_limite
+            return
 
 
 def tiene_entregas(bd, practica_id):
@@ -33,7 +60,7 @@ def ver_practica(practica, usuario):
             datos.update(entrada=caso.entrada, salida=caso.salida)
         casos.append(datos)
     return {
-        "id": practica.id, "titulo": practica.titulo,
+        "id": practica.id, "titulo": practica.titulo, "grupo": practica.grupo,
         "curso_id": practica.curso_id, "curso": practica.curso.nombre,
         "enunciado": practica.enunciado, "lenguaje": practica.lenguaje,
         "formato_entrada": practica.formato_entrada,
@@ -41,6 +68,8 @@ def ver_practica(practica, usuario):
         "limite_segundos": practica.limite_segundos,
         "limite_memoria_mb": practica.limite_memoria_mb,
         "publicada": practica.publicada, "casos": casos,
+        "fecha_limite": practica.fecha_limite,
+        "cerrada": plazo_vencido(practica),
     }
 
 
@@ -76,10 +105,20 @@ def listar_practicas(
         .options(joinedload(Practica.curso)).order_by(Practica.id))
     if usuario.rol != "docente":
         consulta = consulta.where(Practica.publicada)
+    resueltas = set()
+    if usuario.rol != "docente":
+        resueltas = set(bd.scalars(
+            select(Entrega.practica_id)
+            .join(Evaluacion, Evaluacion.entrega_id == Entrega.id)
+            .where(Entrega.usuario_id == usuario.id,
+                   Evaluacion.casos_totales > 0,
+                   Evaluacion.casos_superados == Evaluacion.casos_totales)))
     return [
-        {"id": p.id, "titulo": p.titulo, "lenguaje": p.lenguaje,
+        {"id": p.id, "titulo": p.titulo, "grupo": p.grupo,
+         "resuelta": p.id in resueltas, "lenguaje": p.lenguaje,
          "publicada": p.publicada, "curso_id": p.curso_id,
-         "curso": p.curso.nombre}
+         "curso": p.curso.nombre, "fecha_limite": p.fecha_limite,
+         "cerrada": plazo_vencido(p)}
         for p in bd.scalars(consulta)
     ]
 
@@ -105,6 +144,13 @@ def crear_practica(
     exigir_curso(bd, docente, datos.curso_id)
     practica = Practica(**datos.model_dump(exclude={"casos"}))
     practica.casos = [CasoPrueba(**caso.model_dump()) for caso in datos.casos]
+    # Todos los ejercicios de una práctica comparten la fecha límite.
+    otras = hermanas(bd, practica)
+    if practica.fecha_limite is None:
+        heredar_plazo(practica, otras)
+    else:
+        for otra in otras:
+            otra.fecha_limite = practica.fecha_limite
     guardar(bd, practica, "No se pudo guardar la práctica.")
     return {"id": practica.id}
 
@@ -129,8 +175,18 @@ def cambiar_practica(
             409, "La práctica ya tiene entregas: no se pueden cambiar sus casos "
                  "ni sus límites. Duplícala para crear una versión nueva.")
     # Una práctica no cambia de curso: sus entregas pertenecen a él.
+    plazo_antes, grupo_antes = practica.fecha_limite, practica.grupo
     for campo, valor in datos.model_dump(exclude={"casos", "curso_id"}).items():
         setattr(practica, campo, valor)
+    # Todos los ejercicios de una práctica comparten la fecha límite: un
+    # cambio de fecha se aplica al grupo; quien entra a un grupo sin fecha
+    # propia toma la del grupo.
+    otras = hermanas(bd, practica)
+    if practica.grupo != grupo_antes and practica.fecha_limite is None:
+        heredar_plazo(practica, otras)
+    elif practica.fecha_limite != plazo_antes:
+        for otra in otras:
+            otra.fecha_limite = practica.fecha_limite
     if cambian_casos:
         practica.casos = [CasoPrueba(**caso) for caso in nuevos]
     guardar(bd, practica, "No se pudo guardar la práctica.")

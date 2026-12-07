@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { computed, onMounted, reactive, ref } from "vue";
 import { RouterLink } from "vue-router";
 import CodigosInscripcion from "../../components/docente/CodigosInscripcion.vue";
@@ -121,12 +122,12 @@ const guardarEdicion = () =>
 const editando = (e: Estudiante, campo: Campo) =>
   edicion.id === e.id && edicion.campo === campo;
 
-function cambiarParalelo(e: Estudiante, evento: Event) {
+async function cambiarParalelo(e: Estudiante, evento: Event) {
   const destino = Number((evento.target as HTMLSelectElement).value);
   const mensaje =
     `¿Pasar a ${e.codigo} al paralelo "${grupoDe(destino)?.nombre}"? Sus entregas ` +
     "de este curso también se contarán en él.";
-  if (!confirm(mensaje)) {
+  if (!(await confirmar(mensaje, "Cambiar"))) {
     (evento.target as HTMLSelectElement).value = String(e.grupo_id);
     return;
   }
@@ -136,12 +137,13 @@ function cambiarParalelo(e: Estudiante, evento: Event) {
   );
 }
 
-function alternarRetiro(e: Estudiante) {
+async function alternarRetiro(e: Estudiante) {
   if (
     e.matricula_activa &&
-    !confirm(
-      `¿Retirar a ${e.codigo} del curso? Dejará de ver y entregar las prácticas, pero conserva su historial y puede seguir en otros cursos.`
-    )
+    !(await confirmar(
+      `¿Retirar a ${e.codigo} del curso? Dejará de ver y entregar las prácticas, pero conserva su historial y puede seguir en otros cursos.`,
+      "Retirar"
+    ))
   )
     return;
   intentar(
@@ -386,7 +388,6 @@ onMounted(() => cargar().catch((e: Error) => (error.value = e.message)));
             </select>
           </label>
         </div>
-        <button>Registrar</button>
         <button>Registrar</button>
         </form>
       </details>

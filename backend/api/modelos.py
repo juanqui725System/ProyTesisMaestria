@@ -180,6 +180,8 @@ class Practica(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     curso_id: Mapped[int] = mapped_column(ForeignKey("cursos.id"), index=True)
     titulo: Mapped[str] = mapped_column(String(200))
+    # Agrupa ejercicios de una misma práctica (ej. «Práctica 1»); vacío = suelta.
+    grupo: Mapped[str] = mapped_column(String(120), default="", server_default="")
     enunciado: Mapped[str] = mapped_column(Text)
     formato_entrada: Mapped[str] = mapped_column(
         Text, default="", server_default=""
@@ -191,6 +193,8 @@ class Practica(Base):
     limite_segundos: Mapped[int]
     limite_memoria_mb: Mapped[int]
     publicada: Mapped[bool] = mapped_column(default=False)
+    # Pasada esta fecha ya no se reciben entregas; None = sin plazo.
+    fecha_limite: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     creada: Mapped[datetime] = columna_fecha()
 
     curso: Mapped[Curso] = relationship()

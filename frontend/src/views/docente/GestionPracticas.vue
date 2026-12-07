@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import SinCurso from "../../components/docente/SinCurso.vue";
 import { eliminarPractica, listarPracticas } from "../../services/practicas";
 import { cursos } from "../../store/curso";
 import type { ResumenPractica } from "../../types";
-import { LENGUAJES } from "../../utils/textos";
+import { LENGUAJES, fecha } from "../../utils/textos";
 
 const practicas = ref<ResumenPractica[] | null>(null);
 const error = ref("");
@@ -16,7 +17,7 @@ async function cargar() {
 }
 
 async function eliminar(practica: ResumenPractica) {
-  if (!confirm(`¿Eliminar la práctica "${practica.titulo}"?`)) return;
+  if (!(await confirmar(`¿Eliminar la práctica "${practica.titulo}"?`, "Eliminar"))) return;
   error.value = "";
   try {
     await eliminarPractica(practica.id);
@@ -56,17 +57,27 @@ onMounted(async () => {
       <table>
         <thead>
           <tr>
-            <th>Título</th>
+            <th>Práctica</th>
+            <th>Ejercicio</th>
             <th>Lenguaje</th>
             <th>Estado</th>
+            <th>Fecha límite</th>
             <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="practica in practicas" :key="practica.id">
+            <td>{{ practica.grupo || "—" }}</td>
             <td>{{ practica.titulo }}</td>
             <td>{{ LENGUAJES[practica.lenguaje] ?? practica.lenguaje }}</td>
             <td>{{ practica.publicada ? "Publicada" : "Borrador" }}</td>
+            <td>
+              <template v-if="practica.fecha_limite">
+                {{ fecha(practica.fecha_limite) }}
+                <span v-if="practica.cerrada" class="etiqueta">(cerrada)</span>
+              </template>
+              <span v-else class="nota">Sin plazo</span>
+            </td>
             <td class="acciones">
               <RouterLink :to="`/docente/practicas/${practica.id}`"
                 >Editar</RouterLink

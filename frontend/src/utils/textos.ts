@@ -112,3 +112,15 @@ export const AYUDA_LENGUAJE: Record<string, string> = {
 
 export const fecha = (iso: string) =>
   new Date(iso).toLocaleString('es-BO', { dateStyle: 'short', timeStyle: 'short' })
+
+/** De una fecha ISO al valor de un campo datetime-local (hora local). */
+export const aCampoFecha = (iso: string | null | undefined) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const dos = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}T${dos(d.getHours())}:${dos(d.getMinutes())}`
+}
+
+/** Del valor de un datetime-local a una fecha ISO; vacío = sin plazo. */
+export const desdeCampoFecha = (valor: string) =>
+  valor ? new Date(valor).toISOString() : null

@@ -17,7 +17,7 @@ from ..nota import calcular as calcular_nota
 from ..permisos import alcance_del_docente, condicion_entregas
 from ..seguridad import solo_docente, usuario_actual
 from .comun import guardar
-from .practicas import buscar_practica
+from .practicas import buscar_practica, plazo_vencido
 
 router = APIRouter(prefix="/entregas", tags=["entregas"])
 
@@ -163,6 +163,9 @@ def enviar(
     if usuario.rol != "estudiante":
         raise HTTPException(403, "Solo los estudiantes envían entregas.")
     practica = buscar_practica(bd, datos.practica_id, usuario)
+    if plazo_vencido(practica):
+        raise HTTPException(
+            403, "El plazo de entrega de esta práctica ya terminó.")
     anteriores = bd.scalar(
         select(func.coalesce(func.max(Entrega.intento), 0)).where(
             Entrega.usuario_id == usuario.id, Entrega.practica_id == practica.id

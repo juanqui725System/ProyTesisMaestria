@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmar } from "../../utils/dialogos";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Resultado from "../../components/Resultado.vue";
@@ -84,14 +85,14 @@ async function abrirArchivo(evento: Event) {
     error.value = "El archivo supera los 64 KB.";
     return;
   }
-  if (codigo.value.trim() && !confirm("¿Reemplazar el código del editor?"))
+  if (codigo.value.trim() && !(await confirmar("¿Reemplazar el código del editor?", "Reemplazar")))
     return;
   codigo.value = await archivo.text();
 }
 
-function recuperar() {
+async function recuperar() {
   if (!actual.value) return;
-  if (codigo.value.trim() && !confirm("¿Reemplazar el código del editor?"))
+  if (codigo.value.trim() && !(await confirmar("¿Reemplazar el código del editor?", "Reemplazar")))
     return;
   codigo.value = actual.value.codigo;
 }
@@ -133,7 +134,17 @@ onUnmounted(() => {
     <p v-if="!practica && !error">Cargando…</p>
 
     <template v-if="practica">
+      <p v-if="practica.grupo" class="nota">{{ practica.grupo }}</p>
       <h1>{{ practica.titulo }}</h1>
+      <p v-if="practica.fecha_limite" :class="practica.cerrada ? 'error' : 'aviso'">
+        <template v-if="practica.cerrada">
+          El plazo terminó el {{ fecha(practica.fecha_limite) }}: ya no se
+          reciben entregas.
+        </template>
+        <template v-else>
+          Puedes enviar hasta el {{ fecha(practica.fecha_limite) }}.
+        </template>
+      </p>
       <div class="columnas">
         <div>
           <section class="tarjeta">
@@ -184,7 +195,11 @@ onUnmounted(() => {
               El código supera los 64 KB.
             </p>
             <div class="acciones">
-              <button :disabled="enviando || !codigo.trim() || tamano > 65536">
+              <button
+                :disabled="
+                  enviando || practica.cerrada || !codigo.trim() || tamano > 65536
+                "
+              >
                 {{ enviando ? "Enviando…" : "Enviar" }}
               </button>
               <label class="archivo">
